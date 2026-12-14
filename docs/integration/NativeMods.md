@@ -12,6 +12,12 @@
 | In [the painter](https://github.com/automata-rtx/dusklight/blob/cc279a3f3098c91caedced0031e3462bdfa2373b/src/m_Do/m_Do_graphic.cpp#L2328-L2820), both sky lists precede `SCENE_BEGIN`. The late 3D list precedes `FRAME_BEFORE_HUD`, which precedes `drawItem3D`. | These are useful observation points. Check [actual injection order](../rendering/DrawHandling.md#hud-and-ordering) including the targeting arrow, menu items and fades. |
 | Native hooks can intercept named functions. The loader can disable or reload mods. Hook resolution and inlining matter. | A future optional panel could inspect palette values, draw counts and identities via configuration, UI and logging services. Expose a small host service only if needed. Test unloading and absence. |
 
+## Proposed DX9 capability handling
+
+Dusklight `src/dusk/mods/svc/registry.cpp:263–296` registers `g_gfxModule` alongside the other services. The implementation in `gfx.cpp` expects Dawn resources. Withhold that service when the active backend cannot provide its contract. The importer at `registry.cpp:375–386` already clears an unavailable optional slot and fails a required import. Check indirect users and actual stage dispatch before declaring a mod compatible.
+
+Test an optional graphics import, a required one, a non-graphics mod and reload under each backend. Preserve the original WebGPU service on the existing renderer. Keep the [launcher and built-in UI](../architecture/Renderer.md#window-and-ui-are-part-of-bring-up) functional with every mod absent.
+
 ## Clean test runs
 
 1. Use a dedicated Windows deployment. `--mods` replaces the user search directory. The game also scans `mods/` beside the executable. Check both locations and record which packages actually loaded. Preserve the player's files.

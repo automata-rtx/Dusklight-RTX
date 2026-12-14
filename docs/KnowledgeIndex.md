@@ -6,7 +6,9 @@ Start with the row for your change. The second column links the design or test. 
 | --- | --- | --- |
 | Setup, pins or upgrades | [Workspace](Workspace.md) | [Windows baseline decision](decisions/WindowsBaseline.md), [general runtime merge checks](https://github.com/automata-rtx/dxvk-remix/blob/codex/remix-general/documentation/GeneralRemix.md#upstream-merge-checklist) |
 | Choose a hook or owner | [Project guide](ProjectGuide.md) | [Source map and pitfalls](reference/SourceMap.md) |
-| Geometry, materials, skinning or faces | [Identity and animation](rendering/Identity.md) | [GX stages](rendering/DrawHandling.md), [capturer constraints](integration/Runtime.md) |
+| Windows startup, launcher, presentation or camera | [Renderer and frame ownership](architecture/Renderer.md) | [Hybrid device path](integration/Runtime.md#hybrid-device-path), [native mod imports](integration/NativeMods.md#proposed-dx9-capability-handling) |
+| GX commands, TEV, texture copies or depth | [Fixed-function translation](rendering/FixedFunction.md) | [Receiver filters](rendering/DrawHandling.md#conversion-and-raster-fallback), [first control scene](testing/Acceptance.md#first-control-scene) |
+| Geometry, materials, skinning or faces | [Identity and animation](rendering/Identity.md) | [GX stages](rendering/FixedFunction.md), [export and reimport](rendering/Identity.md#export-and-reimport) |
 | Roads, terrain and water | [Draw handling](rendering/DrawHandling.md#hyrule-field-roads) | [Terrain shade and underwater state](rendering/Effects.md), [recovered water decoder](history/recovery/DusklightSideChannels.md#water-decoding) |
 | HUD and targeting | [Raster boundary](rendering/DrawHandling.md#hud-and-ordering) | [Native callback order](integration/NativeMods.md), [capture checks](testing/Acceptance.md) |
 | Sky, weather, fog and shadows | [Effect ownership](rendering/Effects.md) | [Historical atmosphere](history/recovery/DusklightAtmosphere.md), [lighting](history/recovery/DusklightLighting.md), [bloom inputs](history/recovery/ToneMappingExposureNotes.md#dusklight-bloom-inputs) |

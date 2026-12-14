@@ -8,7 +8,7 @@ Build a Windows x64 renderer whose original assets produce repeatable, editable 
 
 Dusklight supplies game intent and resolved environmental data. Aurora converts GX draws to fixed-function D3D9. Remix consumes those draws and explicit API data in the same frame. Keep the original renderer as the visual control. Use the x64 DLL directly, without the bridge.
 
-This is the intended architecture. [Identity and animation](rendering/Identity.md), [draw handling](rendering/DrawHandling.md) and [the runtime interface](integration/Runtime.md) define how we will test it. Recovered DLL behaviour is documented [separately](history/README.md).
+Trace the proposed path through [Windows startup and presentation](architecture/Renderer.md), [GX translation](rendering/FixedFunction.md), [identity and animation](rendering/Identity.md), [draw handling](rendering/DrawHandling.md) and [the runtime interface](integration/Runtime.md). Recovered DLL behaviour is documented [separately](history/README.md).
 
 ## Where to intervene
 
@@ -17,7 +17,7 @@ Choose the smallest change that has the necessary information, produces correct 
 | Owner | Responsibility | When to move the decision |
 | --- | --- | --- |
 | Aurora | Selectable D3D9 backend, GX state, texture conversion, matrix palettes, draw order and batching | Ask the game for a fact when unrelated effects arrive with identical GX state. |
-| Dusklight | Renderer selection, game policy, model and pass identity, environment snapshots and API lifetime | If a fact disappears inside J3D or an effect is expensive to generate, add a narrow hook at its source. |
+| Dusklight | Renderer selection, game policy, model and pass identity, environment snapshots and SDK feature requests | If a fact disappears inside J3D or an effect is expensive to generate, add a narrow hook at its source. Coordinate SDK lifetime with Aurora's device owner. |
 | TP-derived code in Dusklight | Expose original intent or skip verified redundant work behind a capability check | Prefer one explicit registration check over a large downstream classifier. Preserve simulation, counters, state restoration and the original renderer. |
 | General Remix | Reusable D3D9 translation, capture and API fixes | Reproduce with a game-independent test. Keep scene names and game rules out of this branch. |
 | Dusklight runtime extension | Missing path-tracing capabilities such as an artist-driven sky | First show which required input or result the standard API cannot represent. |

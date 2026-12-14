@@ -19,7 +19,19 @@
 
 ## Skinning and faces
 
-Check the [game and Aurora source map](../reference/SourceMap.md) for model data and command ownership.
+### Preserve the source rig
+
+Use a narrow Dusklight hook for information lost before [GX translation](FixedFunction.md#where-to-intercept). The following boundaries are visible in `libs/JSystem/src` at the [reviewed pins](../architecture/Renderer.md).
+
+| When | Source | Preserve or compare |
+| --- | --- | --- |
+| Model load | `J3DGraphLoader/J3DModelLoader.cpp:572–612`, `J3DGraphAnimator/J3DJointTree.cpp:24–69` | Envelope counts, joint indices and weights, inverse binds, draw flags and remaps, optional names, parents, material and shape links. Convert big-endian fields once. Use stable joint indices even when names are missing. |
+| Before pose evaluation | `J3DGraphAnimator/J3DModel.cpp:399–450,480–512` | Cache rest data before fast skin can rewrite vertices or display lists. Distinguish base placement, morph deformation, colour changes, CPU skin and joint animation. Boss door lock and demo models in `d_a_door_boss.cpp` and `d_a_demo00.cpp` exercise explicit skin-deform paths. |
+| Envelope evaluation | `J3DMtxBuffer.cpp:315–325` | Animated joint times inverse bind contributes to each weighted matrix. Resolve rigid joint-local positions into compatible bind space before sharing that palette. Factor out placement exactly once. Compare reconstructed positions to the original envelope result. |
+| Presentation | `src/dusk/interp/frame_interpolation.cpp:69–81,236–252`, `lerp.h:48–55`, `vertex.cpp:80–106` | Matrix replacements interpolate elements and concatenation can resolve both operands. Vertex capture requires deformation data and eligible float arrays. Compare displayed pose and camera at fractional ticks. Preserve real vertex deformation separately from bone motion. |
+| Slot load | `J3DGraphBase/J3DShapeMtx.cpp:307–351,431–499` | Track skipped and reused slots, LOD, inverse-transpose normals and NBT scaling. Remix `src/dxvk/shaders/rtx/pass/skinning.h:98–134` applies the position bones to normals and normalizes. Test nonuniform scaling and tangent-space lighting. |
+
+### First weighted draw
 
 **First prototype** — Submit stable rest vertices with indexed fixed-function blending. Keep the changing palette separate. Preserve original joints, parents, bind transforms, indices and weights before J3D combines envelopes. A blended GX matrix can reproduce the pose while losing the individual influences an editor needs.
 
@@ -28,4 +40,23 @@ Check the [game and Aurora source map](../reference/SourceMap.md) for model data
 3. Measure where skinning runs. The general runtime can process eligible draws of up to 256 vertices on the CPU. Target GPU skinning for substantial animated work. Check stable inputs and actual dispatch independently.
 4. Inspect exported parts, joints, bind space, weights and animation across frames. Verify a rigid attachment and a weighted part on two instances. The [capturer records blend data and matrices](https://github.com/automata-rtx/dxvk-remix/blob/d70d39c9c8fa5e6006af4cf4bfa38e351e0ce3ec/src/dxvk/rtx_render/rtx_game_capturer.cpp#L637-L674). If the export lacks a usable hierarchy, investigate the [historical skeleton experiment](../history/Renderer.md#incompatible-experiments) before designing a small extension. Correct deformation alone cannot establish editability.
 
-**Face source check.** In [Dusklight](https://github.com/TwilitRealm/dusklight/blob/40457c6adb381928e4b5fef6ed459ed291edd5e2/src/d/actor/d_a_alink.cpp#L2033-L2059) and [TP](https://github.com/zeldaret/tp/blob/def29adbab12886082cd2d543d3cf71a7990894a/src/d/actor/d_a_alink.cpp#L2015-L2045), trace `setEyeMove` and `daAlink_matAnm_c::calc` for texture translation, `setFaceBtp` for texture selection and `setFaceBtk` for texture transforms. Log actual shapes and material slots during gaze, blinks, dialogue and the status screen. Separate eye geometry remains unverified. Preserve independent material animation even if the body is grouped for replacement.
+**Palette limit.** The fork's `src/d3d9/d3d9_adapter.cpp:527–529` reports four blend matrices and maximum index 8. The hardware raster upload in `d3d9_state.h:183–190` and `d3d9_device.cpp:7249–7257` has eight entries, indexed 0–7. Indexed software processing has 256. Start with a deterministic local remap into 0–7. Validate the boundary before widening it. Query native caps separately. Check split consistency across poses and preserve the mapping back to source joints.
+
+**Instance pairing.** Keep placement explicit where possible. If bones carry world placement, test `rtx.assumeWorldSpaceSkinnedBones` separately. `rtx_draw_call_cache.cpp:136–151` can use the lowest referenced bone as a representative position. A moving limb can upset pairing. Cross two copies of the same actor and reverse submission order.
+
+### Export and reimport
+
+The following are source risks in DXVK-Remix, pending capture tests.
+
+- **Rig fidelity.** `src/lssusd/game_exporter.cpp:94–167,905–924` estimates bind translations from weighted vertex positions and generates `root/jointN` siblings with root-relative poses. The original hierarchy and names are absent from that reconstruction. `usd_mesh_importer.cpp:524–574,617–652` can limit and renormalize influences and packs byte indices. Verify joint order, bind space, attachment offsets and actual replacement playback before deciding whether a rig extension is warranted.
+- **Stationary animation.** In `src/dxvk/rtx_render/rtx_game_capturer.cpp:488–505`, per-instance bone samples are gated by a new instance or transform update. Compare `rtx_scene_manager.cpp:1745–1752` and `rtx_instance_manager.cpp:351–363`. Export an idle gesture with a fixed root, then repeat while translating it. Check sample times and values, even when live deformation looks correct.
+- **Shared geometry.** `rtx_hashing.h:34–44` has no separate weight component. The capturer records UVs, colours and blending for new meshes (`:663–674`). Test identical positions and indices with different weights, UVs or palette mappings. Inspect both export and live lookup before proposing a change to hash rules.
+
+## Texture and face identity
+
+Aurora `lib/gx/texture.cpp:281–315,353–368,645–696` handles source keys, palettes and optional replacements. Remix `d3d9_common_texture.cpp:661–686` hashes uploaded subresource-zero bytes on this path. `rtx_materials.h:2102–2114` uses the first colour image for legacy material lookup. Record the source, palette and uploaded image independently. `rtx.recomputeTextureHashOnWrite` defaults off. Compare fresh allocation and reuse with two different frames, then restore the first frame. Avoid a global option change until both stale content and unwanted key churn have been checked.
+
+In both game trees trace `src/d/actor/d_a_alink.cpp` for `setEyeMove` and `daAlink_matAnm_c::calc` (translation), `setFaceBtp` (texture selection) and `setFaceBtk` (texture transforms).
+
+- Dusklight `d_a_alink_wolf.inc:371–394,500–503` selects `al_face.bmd` or `zl_face.bmd` and assigns material animation to slots 2 and 3. Wolf uses 4 and 5 at lines 226–227. TP has matching assignments at 438–439 and 192–193. `d_a_alink.cpp:5981` attaches the separate face model to body joint 4. **Separate eyeball geometry remains unverified.**
+- Preserve the PC maximum LOD zero adjustment for `al_eyeball`, `highlight02` and `eye_kage01`. Trace shape, material slot, selected image, UV matrix and mesh key during gaze, blinks, dialogue, distance changes and the status screen. Verify these still animate with a disposable body replacement.
