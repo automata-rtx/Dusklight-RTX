@@ -1,0 +1,17 @@
+/.artifacts/
+/build/
+/local/
+/.vs/
+__pycache__/
+*.pyc
+*.iso
+*.gcm
+*.rvz
+*.wbfs
+*.wad
+*.raw
+*.sav
+*.dusk
+*.dmp
+*.log
+*.user

@@ -1,0 +1,17 @@
+# Technical index
+
+Start with the row for your change. The second column links the design or test. The third identifies the other side of the boundary.
+
+| Task | Read first | Check alongside it |
+| --- | --- | --- |
+| Setup, pins or upgrades | [Workspace](Workspace.md) | [Windows baseline decision](decisions/WindowsBaseline.md), [general runtime merge checks](https://github.com/automata-rtx/dxvk-remix/blob/codex/remix-general/documentation/GeneralRemix.md#upstream-merge-checklist) |
+| Choose a hook or owner | [Project guide](ProjectGuide.md) | [Source map and pitfalls](reference/SourceMap.md) |
+| Geometry, materials, skinning or faces | [Identity and animation](rendering/Identity.md) | [GX stages](rendering/DrawHandling.md), [capturer constraints](integration/Runtime.md) |
+| Roads, terrain and water | [Draw handling](rendering/DrawHandling.md#hyrule-field-roads) | [Terrain shade and underwater state](rendering/Effects.md), [recovered water decoder](history/recovery/DusklightSideChannels.md#water-decoding) |
+| HUD and targeting | [Raster boundary](rendering/DrawHandling.md#hud-and-ordering) | [Native callback order](integration/NativeMods.md), [capture checks](testing/Acceptance.md) |
+| Sky, weather, fog and shadows | [Effect ownership](rendering/Effects.md) | [Historical atmosphere](history/recovery/DusklightAtmosphere.md), [lighting](history/recovery/DusklightLighting.md), [bloom inputs](history/recovery/ToneMappingExposureNotes.md#dusklight-bloom-inputs) |
+| API, metadata or controls | [Runtime interface](integration/Runtime.md) | [Mod lifecycle](integration/NativeMods.md), [previous overlay](history/recovery/DusklightOverlay.md), [historical metadata](history/recovery/DusklightSideChannels.md#draw-metadata-and-ordering) |
+| Performance or regression | [Acceptance checks](testing/Acceptance.md) | [Visibility control](decisions/WindowsBaseline.md#visibility-control), [clean tests](integration/NativeMods.md#clean-test-runs) |
+| Reconstruct missing work | [History and provenance](history/README.md) | [Old DLL audit](history/recovery/DusklightRebase.md), [naming and search](reference/SourceMap.md) |
+
+[Roadmap](Roadmap.md) tracks remaining work. Keep new findings in the closest feature guide. Link from here when a new topic needs its own page.

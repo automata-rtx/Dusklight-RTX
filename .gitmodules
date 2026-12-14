@@ -1,0 +1,14 @@
+[submodule "projects/dusklight"]
+	path = projects/dusklight
+	url = https://github.com/automata-rtx/dusklight.git
+	branch = remix-dev
+[submodule "projects/dxvk-remix"]
+	path = projects/dxvk-remix
+	url = https://github.com/automata-rtx/dxvk-remix.git
+	branch = codex/remix-dusklight
+[submodule "references/tp"]
+	path = references/tp
+	url = https://github.com/zeldaret/tp.git
+[submodule "references/dusklight-mods"]
+	path = references/dusklight-mods
+	url = https://github.com/automata-rtx/dusklight-mods.git
