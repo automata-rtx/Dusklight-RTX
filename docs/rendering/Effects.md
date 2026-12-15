@@ -28,6 +28,8 @@ Both filters depend on the active D3D9 backend. [Regression checks](D3D9.md#grou
 
 ## Environment, fog and lights
 
+See [sun and moon](CelestialLighting.md) for the measured orbit, palette schedule, shadow constraints and the paired Eldin Twilight test.
+
 **Proposed publication point.** Track resolved inputs and their writer, source tick and validity as game code prepares a view. Freeze a presentation snapshot after view and light setup, before either sky list in `m_Do_graphic.cpp:2308–2329`. Kankyo opts into interpolation draws (`d_kankyo.cpp:8274`, `f_pc_leaf.cpp:21–31`). Match the [consumed lists](../architecture/Renderer.md#one-presentation-can-span-several-ticks), including zero-tick frames. Invalidate on loss of camera or scene. Compare against actual submitted materials wherever a later draw can override a field.
 
 | Input | Source evidence in Dusklight | Test or decision |

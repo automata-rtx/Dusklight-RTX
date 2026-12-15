@@ -1,8 +1,8 @@
 # Implementation order
 
-**Current stage — Windows D3D9 and first path-traced title sequence.** See [native and Remix checks](rendering/D3D9.md) and [test setup](testing/Acceptance.md#diagnostics). The [Windows baseline](decisions/WindowsBaseline.md) remains the visual control. Sky and HUD classification, broader gameplay and performance checks are pending.
+**Current stage — Windows D3D9 with Remix.** Initial [HUD classification](rendering/DrawHandling.md#observed-boundaries), [SDK registration](integration/Runtime.md#hybrid-device-path) and [one reversible light](testing/Acceptance.md#reversible-sdk-light) are tested. The [Windows baseline](decisions/WindowsBaseline.md) remains the visual control.
 
-**Next evidence** — Run the launcher and [control scene](testing/Acceptance.md#first-control-scene) on the original renderer, system DX9 and DX9 with general Remix. Check texture selection and injection order on real game draws. Then verify [SDK registration and shutdown](integration/Runtime.md#hybrid-device-path) on the same device.
+**Next evidence** — [Sun and moon](rendering/CelestialLighting.md#sunlight-and-moonlight-in-remix) follow the game with the fallback disabled. Check sky illumination before tuning exposure. Keep scene draws on D3D9. Live targeting, HUD transitions, gameplay and performance checks remain open.
 
 The [first identity checks](rendering/Identity.md#regression-evidence) cover the title ride, Ordon and one field view. Verify [one hand replacement and one weighted body section](rendering/Link.md#first-replacement-test). Keep vegetation batched. Retain roads, facial animation and HUD ordering in the test set.
 

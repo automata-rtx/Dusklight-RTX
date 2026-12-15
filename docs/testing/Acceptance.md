@@ -25,9 +25,43 @@ Dusklight `src/m_Do/m_Do_main.cpp:562–605,632,803–834` and `src/d/d_s_logo.c
 
 1. Use `pos` and `camera pos` in the game console. Record stage, room, point, layer, player and camera transforms, FOV, time, weather, profile, loaded mods and actual backend. CLI order is stage, room, point, layer. Console `warp` puts point before room (`src/dusk/commands.cpp`). A spawn alone cannot reproduce a view.
 2. Hold still, pan, pass an occluder and return. Repeat with interpolation off and on. Save one reference frame plus a short motion sequence. Repeat across a cold restart. Measure performance separately with development diagnostics off.
-3. Add `--backend d3d9` to the same command for [system DX9 and general Remix](../rendering/D3D9.md). Verify the actual backend and loaded DLL. Keep launcher, menu and scene results separate. Compare [SDK registration off and on](../integration/Runtime.md#hybrid-device-path) once available.
+3. Add `--backend d3d9` to the same command for [system DX9 and general Remix](../rendering/D3D9.md). Verify the actual backend, loaded DLL and [SDK registration](../integration/Runtime.md#hybrid-device-path). Keep launcher, menu and scene results separate.
 
 For an isolated future GX test, combine two textured triangles in separate groups, a copy sampled after its source changes, an occluder and a translucent overlay. Vary submission order, target size and colour mask one at a time. This can localize translation errors before an in-game comparison.
+
+## Reversible SDK light
+
+Use a separate Windows x64 test build with `-DAURORA_REMIX_LIGHT_TEST=ON` and the pinned Remix SDK header. Run with the ordinary [Remix deployment](../rendering/D3D9.md) and original assets. In that deployment only, add the following to the starter `rtx.conf` to isolate the sphere and enable position readback.
+
+```ini
+rtx.fallbackLightMode = 0
+rtx.autoExposure.enabled = False
+rtx.tonemappingMode = 0
+rtx.tonemap.tonemappingEnabled = False
+rtx.enableRawAovOutputs = True
+```
+
+Start windowed at 1280×720 with the prelaunch UI skipped. Use a separate test profile, no save and no movement. From the deployment directory run
+
+```powershell
+.\dusklight.exe --backend d3d9 --dvd $dvd --user-dir $profileDir --stage 'F_SP103,0,0,0' --console
+```
+
+Require `remix-light-test` and `PASS linear red gain` in the same run. Missing output, an incomplete test or any `FAIL` means the check did not pass. Repeat with a resize between the intensity and position updates. A slow stage load can delay the baseline. The test times out if it cannot find both ground patches. Disable the build option and remove the test settings before normal use or timing runs.
+
+Aurora's `tests/remix_light_test.hpp` measures three settled frames in each phase. It matches ground pixels by raw world position within 28 horizontal units and 15 vertical units of each receiver. It decodes the final SDR red channel with Remix's power 2.2 (`utility/color.slangh`) before averaging. The radius-10 sphere starts 65 units above the left receiver. Updates are 90 frames apart. No image files are written.
+
+| Ordon phase | Left linear red | Right linear red |
+| --- | ---: | ---: |
+| No light | 0.00000062 | 0.00000061 |
+| Add at (−1810, 790, 7715), RGB (1, 0.25, 0.125) | 0.002898 | 0.000031 |
+| Raise RGB to (4, 1, 0.5) | 0.011543 | 0.000124 |
+| Move to (−1495, 770, 7750) | 0.000118 | 0.014121 |
+| Remove | 0.00000091 | 0.00000117 |
+
+Measured gain was 3.984× at 1280×720 and 4.013× with a reset to 1152×648. Require 3.5–4.5× gain, at least 4× contrast on the illuminated side and both unlit windows below 1% of the dim left reading. This tests placement relative to known receivers and relative output. Absolute photometric calibration and game-authored lighting remain open.
+
+**Negative control.** Changing only `rtx.fallbackLightMode` back to 1 must invalidate the dark-baseline test. The distant light returned after removal. Left and right readings went from 0.2457 and 0.3046 before the test to 0.2441 and 0.3039 afterward. The apparent gain with this changing background is meaningless.
 
 ## Identity regression
 
@@ -48,6 +82,8 @@ The collector requests full detail by ID with no image flags. The checker reject
 Use `--start` and `--end` to restrict frame IDs. For the measured Ordon window around frames 155–340, try `--min-shared 300 --max-mesh-changes 7 --max-albedo-changes 4`. Check the seven against the expected vegetation, cloud and particle draws. Inspect albedo changes for deliberate animation such as blinks. Calibrate thresholds on repeated controls for other windows. Each configured limit also requires matching keys across restarts for signatures stable within every run. Exit 1 indicates a threshold failure, 2 invalid input or insufficient coverage. The separate per-draw diagnostic build below explains which draws were submitted and classified.
 
 ## Diagnostics
+
+After validating a window with the runtime checker below, run `python scripts/check_hud.py local/draws.jsonl` from the umbrella root. The report flags [ordering and classification](../rendering/DrawHandling.md#observed-boundaries) for review. It checks converted draws against the project config even when testing an older deployment. A bound texture can be unused. For an entirely raster menu, require `ui_trigger` instead of `converted` in the runtime checker. A draw-zero trigger and depth-tested item preview are expected there. The review fields are informational.
 
 Use the [pinned runtime diagnostic build and checker](https://github.com/automata-rtx/dxvk-remix/blob/4815d4b71c99af51ae73ea91c7f12801b696c2ef/documentation/DrawDiagnostics.md) for a short window after stage entry. Record the DLL revision. Test visible world geometry with `--require converted`. Investigate `missing_texture_hash`, `vertex_buffer_range` and the first `ui_trigger`. A world draw after early injection can be lost even when its DX9 raster image looks correct. Compare bound stages to selected material slots. Conversion records a front-end decision. Inspect a scene capture for actual mesh keys and replacements.
 
