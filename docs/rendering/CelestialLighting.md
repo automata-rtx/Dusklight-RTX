@@ -13,7 +13,7 @@ Use **Alt+X → Developer Settings Menu → Game Setup → Step 2: Parameter Tun
 
 The [starter config](../../config/rtx.conf) disables the fallback (`rtx.fallbackLightMode = 0`) and prevents old directions from accumulating after time jumps (`rtx.suppressLightKeeping = True`). Keep future converted local lights updated while present. Ambient sky lighting and exposure tuning remain open. Expect dark shadows and Twilight.
 
-**Moon obstruction.** Keep the disc and halo in `rtx.skyBoxTextures`. Both quads from `dKyr_drawSun` can sit between the scene and the distant light. The disc uses a common first texture and a separate phase mask. The halo uses `mpResBall`, also referenced by lens effects. Recheck the hashes and any shared uses when texture translation changes. Leave the game's visibility and phase simulation intact.
+**Moon obstruction.** Keep the disc and halo in `rtx.skyBoxTextures`. Both quads from `dKyr_drawSun` can sit between the scene and the distant light. The [DX9 sky pass](Sky.md#rendering-contract) now binds the disc image, coverage mask and phase mask together. The halo uses `mpResBall`, also referenced by lens effects. Recheck the hashes and any shared uses when texture translation changes. Leave the game's visibility and phase simulation intact.
 
 ## Which values describe the scene?
 

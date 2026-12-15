@@ -2,7 +2,15 @@
 
 [Environment effects](Effects.md#environment-fog-and-lights) · [Sun and moon](CelestialLighting.md) · [Runtime](../integration/Runtime.md#what-belongs-on-the-api)
 
-**First test the original layers with bound geometry.** The game supplies usable sky colors. A temporary change to the submission of one haze layer restored color in a black region in Remix. The published build still uses the original submission path. The experiment did not restore the entire sky.
+**The original sky runs through fixed-function DX9.** Dusklight marks its two sky lists. Aurora translates the materials and submits them to Remix. There is no second sky simulation, SDK sky layer or custom sky shader.
+
+## Rendering contract
+
+- In `m_Do_graphic.cpp`, bracket `dComIfGd_drawOpaListSky` and `dComIfGd_drawXluListSky` on DX9. The FIFO consumes `GX_AURORA_SET_SKY` in order, including display lists. Reset before the scene callback. Debug group names and draw indices are unreliable.
+- Aurora `lib/gx/d3d9_decode.cpp` reads the TEV registers at draw time. The dome and outer haze pass C0 through input A. Inner haze multiplies C0 by texture RGB. Haze coverage comes from A0 times raster alpha, independently of texture alpha.
+- The two model cloud materials blend shadow C0 toward K0 using the product of two RGB samples. Opacity is `A0 × saturate(weight × (alpha0 + alpha1))`, where weight is A1 or one. Keep the four wind-driven transforms separate from the vertex streams and texture contents. The moon's disc uses base RGB plus C0 and two masks multiplied by A0. The halo and direct light remain separate.
+- In Aurora `lib/d3d9/device.cpp`, only sky lists with Remix loaded use reusable dynamic vertex and index buffers. Each slot uses DISCARD, grows on demand and is released on reset and shutdown. Upload failure falls back to UP. Native DX9 retains UP and the game's viewport.
+- For Remix, set the far depth range [1,1] only on marked color draws with depth disabled or read-only LEQUAL. This signals sky in `rtx_types.cpp` before the geometry hash is available. Preserve depth-only tests and actual depth writers. Never apply the rule to arbitrary translucent draws. Keep the starter hash tags as fallback pending broader stage tests.
 
 ## Where the colors come from
 
@@ -37,22 +45,29 @@ US GameCube, F_SP121 room 0, layer 0, Eldin cleared in memory. These are game va
 
 The 19:00 dome is darker than midnight while the horizon stays warm. A single sun tint or a smooth time-of-day gradient loses that contrast.
 
-### Black sky experiment
+### Regression checks
 
-Tested Dusklight `bc0aafe196`, Aurora `5f879c5`, Remix `4815d4b7` with a temporary diagnostic executable. Fixed noon, 1280×720, camera near (13950, 1783.29, 19343.43), global tone mapping, automatic exposure off and post-injection HUD skipped. Hold each case for 38 updates, sample the 24th presentation in each case. Compare mean 8-bit backbuffer RGB for x in [640,1024), y in [28,120).
+Use a temporary diagnostic build with a fixed clock and the same stage, layer and camera near (13950, 1783.29, 19343.43). Hold each time for 38 updates. Sample presentation 24 at 1280×720, x in [640,1024), y in [28,120). Verify the resolved palette first. For Remix use global tone mapping, automatic exposure off and post-injection HUD skipped. These controls are test-only.
 
-- Alternate the usual `DrawIndexedPrimitiveUP` with `DrawIndexedPrimitive` using bound vertex and index buffers for **only** the 40-triangle layer with texture `0xa6a7a11fe903c30e`. Keep geometry, transforms and materials identical. Across three pairs, RGB repeated near **(3,3,3)** and **(66,78,87)** respectively. Both had prepare flags 3. The tint matched inner haze at all seven sampled times, including noon `0x819caf`. Identify the layer by its content and pass, never a global draw number.
-- With `rtx.skyUseProbeForPrimaryRays = True`, the same buffer change gave approximately (66,78,87) against a near-black baseline. This samples the environment probe through the main view. It does not measure indirect illumination on a surface.
-- Buffering the untextured dome alone left the normal view dark but produced nearly white probe samples. Its sampled first and last diffuse colors were white, with no tint. A diagnostic early sky classification on the untextured layers changed prepare flags from 1 to 3. That alone left the normal view dark. Do not ship a depth-range override. The cloud draws also lacked explicit tints in this sample.
+| Field sky region | Original D3D12 RGB | Native DX9 RGB |
+| --- | --- | --- |
+| 06:00 | 225,206,183 | 200,170,130 |
+| 07:00 | 243,242,220 | 182,203,185 |
+| Noon | 89,112,149 | 89,111,148 |
+| 17:00 | 255,224,164 | 248,207,163 |
+| 19:00 | 77,51,43 | 77,51,43 |
+| Midnight | 28,35,33 | 28,35,33 |
 
-Aurora `lib/gx/d3d9_decode.cpp` handles selected TEV patterns and texture transforms. Its stock shader path in `lib/gx/shader.cpp` has more complete stage evaluation. Check GX inputs against the decoded colors separately from the buffer test. A working haze layer cannot supply the missing dome color.
+D3D12 samples are from the presentation source and DX9 samples from the backbuffer. Matching palettes do not lock cloud positions, glare or post-processing. Morning brightness remains different. Check actual cloud coverage before adjusting the palette. A separate noon Remix run with a cloud across the sample reached (128,139,153).
 
-In Remix `src/d3d9/d3d9_rtx.cpp`, early sky detection can request `ApplyDrawState` before the geometry hash is available in `rtx_types.cpp`. In `d3d9_device.cpp`, the UP command unbinds temporary vertex and index data before the later `CommitGeometryToRT` command. `rtx_context.cpp` rerasterizes sky to a screen matte and six probe faces. This ordering is a suspect. The experiment isolates a submission-path difference without proving which internal operation caused it. A forced opaque cyan material also generated visible color on the UP path.
+- **Submission.** On the previous Aurora `5f879c5`, changing only the inner haze (`0xa6a7a11fe903c30e`) from UP to bound geometry lifted a nearly black region from (3,3,3) to (66,78,87). Remix rerasterizes the sky in `rtx_context.cpp`. The exact cause inside the UP path remains unproven.
+- **Early classification.** With the corrected materials and bound buffers, alternating the far-plane signal on the sky lists over three noon pairs changed the visible matte from about (66,79,88) to (87,108,143). The early signal alone had failed on UP. With `rtx.skyUseProbeForPrimaryRays = True`, the environment probe measured about (89,110,146). This does not measure indirect light on a surface.
+- **Identity and motion.** In eight sampled frames each of F_SP121 and F_SP103, the sky draws used bound buffers, prepare flags 3 and no shaders. Both cloud samplers retained their texture identities. Ordon offsets advanced at approximately 1, 1.75, 4.4 and 2.2 times the first rate, matching `d_a_vrbox2.cpp`. The star batch changed triangle count during the time jump. The recorded pool peaked at 16 slots in the field and village and 26 on the title sequence. In six title frames all 57 nonempty sky calls were converted with flags 3. The upper sample was warm orange during the ride. Recheck performance in heavy weather.
+- **Tests.** Aurora `gx_fifo_tests` includes `D3D9Decode.Sky*` for dome, haze, cloud weights, texture matrices, lunar masks and rejection of unrelated patterns.
 
 ## What to preserve and test next
 
-1. Reproduce the single-layer result with reusable buffers and a second stage. Check the matte, probe, a reflective surface and a shadowed diffuse receiver. Compare cost and identity stability before changing the general draw path. Aurora currently discards DX9 debug-group text in `lib/gx/command_processor.cpp`. If explicit pass identity is needed, carry it in FIFO order.
-2. Compare the stock renderer and DX9 with the same palette. In `src/d/actor/d_a_vrbox*.cpp`, dome and cloud geometry track the eye with a vertical correction of 9% of height above room sea level. The two cloud materials scroll four texture matrices at different rates with wind and view direction. Preserve motion separately from texture identity.
-3. Keep `d_kankyo_wether.cpp` simulation running. `d_kankyo_rain.cpp::drawVrkumo` blends top and bottom by distance with separate particle opacity. It can draw alpha-tested depth before color when the sun is in view. `dKyr_sun_move` checks five delayed depth samples and alters flare, sky, fog and surface ratios. Aurora's DX9 command processor currently skips depth snapshot requests. Verify feedback before reusing view-dependent color changes for global illumination. `drawCloudShadow` is a separate screen effect. `mFogDensity` receives cloud shadow density.
-4. Keep visible discs and stars independent of direct lights. Check Ordon's fixed moon, F_SP102 sun placement, F_SP127 reflections, the 13 authored `hokuto_position` stars and the moon exclusion region. Test weather transitions, lightning, Twilight, an interior and a camera cut before deleting any sky draw.
-5. Try the standard API only for a demonstrated gap. The first API sky layer clears **both** game targets each frame in `prepareApiSkyTargets`. A translucent API dome cannot simply fill behind the original clouds. The dome needs a texture. `rtx.skyBrightness` affects primary and indirect sky sampling together. Keep the visible sky and its illumination independently measurable before tuning exposure.
+1. Compare the matte, probe, a reflective surface and a shadowed diffuse receiver across weather changes. Keep the original eye-relative geometry and its 9% height correction. Verify dawn with matched coverage before tuning exposure.
+2. Keep `d_kankyo_wether.cpp` simulation running. `d_kankyo_rain.cpp::drawVrkumo` blends top and bottom by distance with separate particle opacity. It can draw alpha-tested depth before color when the sun is in view. `dKyr_sun_move` checks five delayed depth samples and alters flare, sky, fog and surface ratios. Aurora's DX9 command processor currently skips depth snapshot requests. Verify feedback before reusing view-dependent color changes for global illumination. `drawCloudShadow` is a separate screen effect. `mFogDensity` receives cloud shadow density.
+3. Keep visible discs and stars independent of direct lights. Check Ordon's fixed moon, F_SP102 sun placement, F_SP127 reflections, the 13 authored `hokuto_position` stars and the moon exclusion region. Test weather transitions, lightning, Twilight, an interior and a camera cut before deleting any sky draw.
+4. Try the standard API only for a demonstrated gap. The first API sky layer clears **both** game targets each frame in `prepareApiSkyTargets`. A translucent API dome cannot simply fill behind the original clouds. The dome needs a texture. `rtx.skyBrightness` affects primary and indirect sky sampling together. Keep the visible sky and its illumination independently measurable before tuning exposure.

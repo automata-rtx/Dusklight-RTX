@@ -2,7 +2,7 @@
 
 **Current stage — Windows D3D9 with Remix.** Initial [HUD classification](rendering/DrawHandling.md#observed-boundaries), [SDK registration](integration/Runtime.md#hybrid-device-path) and [one reversible light](testing/Acceptance.md#reversible-sdk-light) are tested. The [Windows baseline](decisions/WindowsBaseline.md) remains the visual control.
 
-**Next evidence** — [Sun and moon](rendering/CelestialLighting.md#sunlight-and-moonlight-in-remix) follow the game with the fallback disabled. [Test bound sky geometry and recover missing material colors](rendering/Sky.md#what-to-preserve-and-test-next) before tuning exposure. Keep scene draws on D3D9. Live targeting, HUD transitions, gameplay and performance checks remain open.
+**Next evidence** — [Sun and moon](rendering/CelestialLighting.md#sunlight-and-moonlight-in-remix) follow the game with the fallback disabled. [Check sky lighting on reflective and shaded surfaces and compare dawn under matched weather](rendering/Sky.md#what-to-preserve-and-test-next) before tuning exposure. Keep scene draws on D3D9. Live targeting, HUD transitions, gameplay and performance checks remain open.
 
 The [first identity checks](rendering/Identity.md#regression-evidence) cover the title ride, Ordon and one field view. Verify [one hand replacement and one weighted body section](rendering/Link.md#first-replacement-test). Keep vegetation batched. Retain roads, facial animation and HUD ordering in the test set.
 
