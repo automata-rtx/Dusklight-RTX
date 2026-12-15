@@ -2,6 +2,16 @@
 
 Trace one effect at a time with original content. Source inspection establishes where state is written. Capture the actual GX operations, D3D9 stages and final image before deciding what to disable.
 
+## Twilight Film in Hyrule Field
+
+The large wall at upper left in the [Field view](Sky.md#regression-checks) is intentional. The original D3D12 image shows gold haze and dark scrolling masks. See `src/d/actor/d_a_kytag09.cpp`, `daKytag09_Draw` and `assets/GZ2E01/res/Object/Kytag09.h`. The actor selects a model using dark-clear flags and advances its BTK texture animation. The controlled view clears Eldin only. Leave progression, the separate Twilight Gate actor and the sky lists alone.
+
+Two faults overlapped. In Aurora, `blended_tint` in `lib/gx/d3d9_decode.cpp` recognizes untextured constant × raster colour, constant black, equal colour endpoints and selected masked blends. `lib/d3d9/device.cpp` carries colour through the D3D9 texture factor independently of coverage. Using white for the masks loses the film. Restoring the tint alone leaves bright vertical bands.
+
+In Remix, [blended meshes normally become two-sided](https://github.com/automata-rtx/dxvk-remix/blob/908dadfb3138969ac80045d993e00d2afc0f8368/documentation/GeneralRemix.md#one-sided-blended-geometry). The inward shell and outward masks intersected the same camera rays at matching depths with opposite winding. The [starter config](../../config/rtx.conf) preserves the original face culling for the untextured inner mesh `0x597094847d48632c` only. Do not ignore it or globally change foliage and particle culling. Verify each additional film variant separately.
+
+**Regression check.** At fixed noon in `F_SP121,0,0,0`, remove only `rtx.preserveBlendCullingGeometries` and relaunch. The broken bands should return. Restoring the setting cleared them. Among 225 shared mesh hashes in the two samples, only the inner mesh changed Vulkan instance flags (11 to 10). It was absent from the Ordon control. The result remains darker than the original. The three-stage coverage and additive two-mask blend are approximated with the first scrolling sample. Check the interior, other story variants and close approaches before extending the fix.
+
 ## Terrain shade and underwater state
 
 The [Effect Remover experiment](https://github.com/automata-rtx/dusklight-mods/blob/3dee0c0a7dac7c16f4c44a11e705912d010fc458/mods/effect_remover/src/mod.cpp#L269-L382) suggests changing the red channel of TEV constant colour 1 for scrolling shade. The original mod targeted a different build.
