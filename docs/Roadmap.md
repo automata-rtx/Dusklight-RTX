@@ -2,7 +2,7 @@
 
 **Current stage — Windows D3D9 with Remix.** Initial [HUD classification](rendering/DrawHandling.md#observed-boundaries), [SDK registration](integration/Runtime.md#hybrid-device-path) and [one reversible light](testing/Acceptance.md#reversible-sdk-light) are tested. The [Windows baseline](decisions/WindowsBaseline.md) remains the visual control.
 
-**Next evidence** — [Sun and moon](rendering/CelestialLighting.md#sunlight-and-moonlight-in-remix) follow the game with the fallback disabled. Check sky illumination before tuning exposure. Keep scene draws on D3D9. Live targeting, HUD transitions, gameplay and performance checks remain open.
+**Next evidence** — [Sun and moon](rendering/CelestialLighting.md#sunlight-and-moonlight-in-remix) follow the game with the fallback disabled. [Test bound sky geometry and recover missing material colors](rendering/Sky.md#what-to-preserve-and-test-next) before tuning exposure. Keep scene draws on D3D9. Live targeting, HUD transitions, gameplay and performance checks remain open.
 
 The [first identity checks](rendering/Identity.md#regression-evidence) cover the title ride, Ordon and one field view. Verify [one hand replacement and one weighted body section](rendering/Link.md#first-replacement-test). Keep vegetation batched. Retain roads, facial animation and HUD ordering in the test set.
 
@@ -12,7 +12,7 @@ The [first identity checks](rendering/Identity.md#regression-evidence) cover the
 | 2. Bring up native DX9 | Keep the existing renderer selectable. Implement device, presentation, reset, buffers, targets, texture upload, transforms, depth, alpha and basic TEV translation. Render a textured world sample with correct camera motion and draw tracing. |
 | 3. Test general Remix immediately | Run that sample through the general DLL. Add repeated scenery, a weighted character with live facial state, road layers and HUD as early test cases. Diagnose hash drift and capture failures before widening coverage or optimising batches. |
 | 4. Prove direct integration | Exercise the standard API light and its fallback in the same scene. Confirm frame alignment and no duplicate submission. Record the first missing capability. |
-| 5. Expand by category | Complete material handling and effect isolation. Add necessary game extensions one at a time, starting with resolved sky colours and time, then celestial and local lights, weather, fog, water and remaining special effects. Repeat affected checks after each change. |
+| 5. Expand by category | Complete material handling and effect isolation. Verify the game sky path before adding extensions. Check local lights, weather, fog, water and remaining special effects individually. Repeat affected checks after each change. |
 | 6. Establish the modding baseline | Pass the [acceptance checks](testing/Acceptance.md) with original assets. Archive captures and the compatibility record. Then use disposable replacement tests before production art. |
 
 [Technical index](KnowledgeIndex.md) · [Acceptance checks](testing/Acceptance.md)
