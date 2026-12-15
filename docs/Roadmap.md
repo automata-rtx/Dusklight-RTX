@@ -1,10 +1,10 @@
 # Implementation order
 
-**Current stage — source review complete, baseline measurements pending.** The [Windows baseline](decisions/WindowsBaseline.md) is pinned. The proposed boundaries come from source inspection. No DX9 backend or game integration has been implemented or tested in this pass.
+**Current stage — Windows D3D9 and first path-traced title sequence.** See [native and Remix checks](rendering/D3D9.md) and [test setup](testing/Acceptance.md#diagnostics). The [Windows baseline](decisions/WindowsBaseline.md) remains the visual control. Sky and HUD classification, broader gameplay and performance checks are pending.
 
-**Next evidence** — Reproduce the [control scene](testing/Acceptance.md#first-control-scene) on the original renderer and save the view and timings. Then use a small D3D9 experiment to verify [conversion alongside SDK registration and shutdown](integration/Runtime.md#hybrid-device-path) before committing to a device interface.
+**Next evidence** — Run the launcher and [control scene](testing/Acceptance.md#first-control-scene) on the original renderer, system DX9 and DX9 with general Remix. Check texture selection and injection order on real game draws. Then verify [SDK registration and shutdown](integration/Runtime.md#hybrid-device-path) on the same device.
 
-The old implementation reportedly had widespread mesh hash churn. Use roads, facial animation and HUD ordering as early tests. Verify behaviour with captures from the rebuilt renderer.
+The [first identity checks](rendering/Identity.md#regression-evidence) cover the title ride, Ordon and one field view. Verify [one hand replacement and one weighted body section](rendering/Link.md#first-replacement-test). Keep vegetation batched. Retain roads, facial animation and HUD ordering in the test set.
 
 | Step | Deliverable and exit condition |
 | --- | --- |

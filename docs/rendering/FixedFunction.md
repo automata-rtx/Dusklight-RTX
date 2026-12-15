@@ -2,7 +2,7 @@
 
 [Frame ownership and source pins](../architecture/Renderer.md) · [Identity](Identity.md) · [Draw decisions](DrawHandling.md)
 
-The first design reuses Aurora's GX decoding and branches before it writes Dawn buffers. A native raster match and a useful Remix capture are separate tests. The following is a source trace and proposed experiment.
+The [D3D9 implementation and fixed-function reference](D3D9.md) describes the current code paths and gaps. The source trace below also covers requirements that remain open. Prioritise reliable Remix inputs and usable native rendering.
 
 ## Where to intercept
 

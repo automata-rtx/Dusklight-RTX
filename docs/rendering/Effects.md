@@ -13,6 +13,15 @@ The [Effect Remover experiment](https://github.com/automata-rtx/dusklight-mods/b
 
 ## Mist, shadows and vertex colours
 
+### DX9 ground shadows
+
+- **Shared disc.** `daItemBase_c::setShadow` passes `getSimpleTex()` for ordinary drops. Dusklight rejects this texture by object identity in `dDlst_shadowControl_c::setSimple` before matrix recording, queue insertion, volume draws or the seal texture bind. This also affects other users of the stock disc. Preserve custom textures, volume-only calls and real-shadow casters.
+- **Hyrule Field trees.** The USA `F_SP121` room models contain a separate `ee_MA00_KiKage_v_x` material using `I_KiKage` (room 6 material 20, shape 12 and room 10 material 18, shape 8). `daBg_c::draw` hides the matching shape after the visibility reset each frame. `J3DJoint::entryIn` then skips its packet. The exact name is the selector, independent of room indices. The tree meshes and the shared cloud texture stay available.
+
+Both filters depend on the active D3D9 backend. [Regression checks](D3D9.md#ground-shadow-checks) cover native submission. Check texture use elsewhere before drawing conclusions about the entire Remix texture list.
+
+### Separate passes
+
 - `drawCloudShadow` in `src/d/d_kankyo_rain.cpp` branches on `mMoyaMode`. The path below 50 disables depth testing and selects additive or alpha blending. Inspect mist cards separately from scrolling terrain shade. Compare ordinary haze, additive weather and modes at or above 50.
 - In Dusklight `src/d/d_drawlist.cpp:1587–1629,1693–1700`, isolate simple discs from real-shadow generation and projection. Four active casters fill one RGB5A3 copy, with the fourth using alpha-only writes. Five cause **two offscreen starts and one restore**. Aurora `lib/gfx/recording.cpp:981–998` replaces an active offscreen pass while keeping the original framebuffer suspended. Test 0, 1, 4 and 5 casters, including partial copies and channel masks. Preserve caster geometry. Check [receiver filtering](DrawHandling.md#conversion-and-raster-fallback) before disabling any pass.
 - Effect Remover also edits vertex colours when loading models. Before changing any stream, distinguish baked illumination from intentional tint, masks and alpha. Compare a forest floor, foliage and an animated model. Retain the original data for the renderer control.

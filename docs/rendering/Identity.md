@@ -13,11 +13,39 @@
 
 **D3D9 source check.** The [default asset rule](https://github.com/automata-rtx/dxvk-remix/blob/d70d39c9c8fa5e6006af4cf4bfa38e351e0ce3ec/src/dxvk/rtx_render/rtx_options.h#L282-L291) uses positions, indices and the geometry descriptor. The [descriptor](https://github.com/automata-rtx/dxvk-remix/blob/d70d39c9c8fa5e6006af4cf4bfa38e351e0ce3ec/src/dxvk/rtx_render/rtx_hashing.cpp#L82-L92) includes index and vertex counts, topology and index type. [Hash generation](https://github.com/automata-rtx/dxvk-remix/blob/d70d39c9c8fa5e6006af4cf4bfa38e351e0ce3ec/src/d3d9/d3d9_rtx_geometry.cpp#L127-L214) also tracks other components, including UVs. Capture and replacement consult the active asset rule. Record effective settings for every run.
 
+**Replacement key.** For the pinned runtime, [DrawCallState::getHash](https://github.com/automata-rtx/dxvk-remix/blob/d70d39c9c8fa5e6006af4cf4bfa38e351e0ce3ec/src/dxvk/rtx_render/rtx_types.h#L802-L815) XORs the geometry result with the original material hash. Both `rtx_scene_manager.cpp` (mesh lookup) and `rtx_game_capturer.cpp` (mesh export) use it. An animated texture can change the replacement key while geometry stays fixed. In an unreplaced D3D9 visible set, compare `meshHash ^ materialHash` for geometry alone. Recheck this relationship on runtime upgrades. Use the full key for mods.
+
 - Keep object-space positions, index order and width, topology and part boundaries deterministic. Keep camera and instance transforms separate. Test batching with neighbours culled, reordered and restored. Preserve authored splits across materials and matrix groups until merging proves safe.
 - Correlate a source model, shape, group and variant with the actual runtime mesh and material keys. A source ID is useful for diagnosis. It changes lookup only if the receiver consumes it. Never derive persistent keys from pointers, temporary slots or draw sequence.
 - On drift, compare component hashes at the first divergent draw. Check both unwanted splits and accidental sharing, especially equal positions with different UVs or materials. Fix unstable inputs before changing global hash rules. Document deliberate LOD or topology variants and any migration for existing mods.
 
+## Measured DX9 behaviour
+
+**Mixed GX matrices.** Aurora's `lib/gx/d3d9_decode.cpp` keeps positions and normals in source space for mixed-selector perspective draws when the Remix device supports indexed blending. It copies the current PN matrices at FIFO consumption, compacts slots by first reference and splits oversized palettes in triangle order. The split depends on selectors and topology only. Each batch has local 16-bit indices and at most eight matrices. A rigid draw keeps its single transform. System DX9 and orthographic draws retain the CPU fallback for mixed selectors.
+
+`lib/d3d9/device.cpp` removes the view once per matrix and submits `XYZB2 | LASTBETA_UBYTE4` with one explicit weight of 1 and a zero implicit weight on the same slot. Use [the matching config](../../config/rtx.conf) with `rtx.assumeWorldSpaceSkinnedBones = True` so Remix treats each matrix as world placement. Check effective options after merging a mod config. Each matrix can already contain an envelope. These selectors reproduce a pose without recovering the artist's bone hierarchy or independent weights. Verify nonuniformly scaled normals and seams separately.
+
+**Grass and flowers.** Keep the buckets in Dusklight `src/d/actor/d_grass.inc` and `d_flower.inc`. Their eye-space triangles change with view, movement and bucket membership. Expect mesh churn here. Track the source template and texture separately. If replacement becomes important, test stable local templates with batched instance data before changing submission granularity. Never give changing geometry a constant hash just to pass a check.
+
+### Regression evidence
+
+USA, 1280×720, no save or replacements, general x64 Remix, [full visible sets](../testing/Acceptance.md#identity-regression). These counts describe comparable signatures under the current rules. Splitting and instancing change the sample population.
+
+| Scene | Mesh signatures changing before | Changing after | Albedo signatures changing after |
+| --- | --- | --- | --- |
+| Ordon `F_SP103,0,0,0` | 127/195 and 130/198 | 7/311 in each of two batched runs | 4/304 and 2/304 |
+| Opening ride | 64/107 | 0/158 | 1/158 |
+| Field `F_SP121,6,3,0` | Unmeasured | 1/182 | 0/181 |
+
+In two Ordon runs with 25 samples each from frame 155 onward, all 304 stable mesh signatures and 300 albedo signatures stable in both runs agreed across launches. The albedo check now holds geometry fixed. The earlier zero-change result held the combined key fixed, hiding texture swaps. Two draws (8 and 24 vertices) changed texture and returned in both samples. A synchronized pair of 20-vertex eye draws also changed in one run. Ambiguous groups, brief appearances and simultaneous changes to multiple inputs can evade matching. Confirm individual targets through capture and a reversible replacement.
+
+The seven changing signatures have distinct causes. In Ordon at frame 210 we saw three vegetation batches (14,400, 3,744 and 10,908 vertices) and four alpha-blended quads. A temporary diagnostic build marked GX alpha references at the producers. The same three cloud textures hit `drawVrkumo` in `d_kankyo_rain.cpp` and the fourth texture hit `JPABaseShape::setGX` in the particle system. The specific emitter remains unknown. Recheck the producers if the set changes.
+
+The per-plant experiment turned three buckets into about 400 draws. With palette splitting and batching restored we measured 443–444 converted draws at frame 210, down from 841 with individual plants. These are submission counts. Measure frame time separately on the ordinary DLL.
+
 ## Skinning and faces
+
+See [Link's model and replacement boundaries](Link.md) for the verified hand variants, outfit sharing, eye geometry and first replacement test.
 
 ### Preserve the source rig
 
@@ -33,7 +61,7 @@ Use a narrow Dusklight hook for information lost before [GX translation](FixedFu
 
 ### First weighted draw
 
-**First prototype** — Submit stable rest vertices with indexed fixed-function blending. Keep the changing palette separate. Preserve original joints, parents, bind transforms, indices and weights before J3D combines envelopes. A blended GX matrix can reproduce the pose while losing the individual influences an editor needs.
+**Next rig check** — Preserve original joints, parents, bind transforms, indices and weights before J3D combines envelopes. Compare the exported rig against the current GX palette path.
 
 1. Follow the [J3D matrix trace](../history/recovery/DusklightGeometry.md). Resolve each GX slot at draw time, including skipped `0xffff` loads, slot reuse and LOD. Split or remap conflicting loads. Verify view is applied once and normals follow the pose.
 2. Test a weighted draw with two active matrices alongside rigid and indices-only controls. [D3D9](https://github.com/automata-rtx/dxvk-remix/blob/d70d39c9c8fa5e6006af4cf4bfa38e351e0ce3ec/src/d3d9/d3d9_rtx.cpp#L890-L926) can accept zero weights. [Finalisation](https://github.com/automata-rtx/dxvk-remix/blob/d70d39c9c8fa5e6006af4cf4bfa38e351e0ce3ec/src/dxvk/rtx_render/rtx_types.cpp#L331-L360) expects a weight buffer and [dispatch](https://github.com/automata-rtx/dxvk-remix/blob/d70d39c9c8fa5e6006af4cf4bfa38e351e0ce3ec/src/dxvk/rtx_render/rtx_geometry_utils.cpp#L280-L332) checks for one. Check reported palette limits, excess influences and split seams. Never silently drop weights.
@@ -58,5 +86,5 @@ Aurora `lib/gx/texture.cpp:281–315,353–368,645–696` handles source keys, p
 
 In both game trees trace `src/d/actor/d_a_alink.cpp` for `setEyeMove` and `daAlink_matAnm_c::calc` (translation), `setFaceBtp` (texture selection) and `setFaceBtk` (texture transforms).
 
-- Dusklight `d_a_alink_wolf.inc:371–394,500–503` selects `al_face.bmd` or `zl_face.bmd` and assigns material animation to slots 2 and 3. Wolf uses 4 and 5 at lines 226–227. TP has matching assignments at 438–439 and 192–193. `d_a_alink.cpp:5981` attaches the separate face model to body joint 4. **Separate eyeball geometry remains unverified.**
+- Dusklight `d_a_alink_wolf.inc:371–394,500–503` selects `al_face.bmd` or `zl_face.bmd` and assigns material animation to slots 2 and 3. Both human face models have separate eyeball shapes at those slots. Wolf uses 4 and 5 at lines 226–227. TP has matching assignments at 438–439 and 192–193. `d_a_alink.cpp:5981` attaches the separate face model to body joint 4.
 - Preserve the PC maximum LOD zero adjustment for `al_eyeball`, `highlight02` and `eye_kage01`. Trace shape, material slot, selected image, UV matrix and mesh key during gaze, blinks, dialogue, distance changes and the status screen. Verify these still animate with a disposable body replacement.

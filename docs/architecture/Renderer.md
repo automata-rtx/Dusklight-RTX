@@ -2,7 +2,7 @@
 
 [Technical index](../KnowledgeIndex.md) · [GX translation](../rendering/FixedFunction.md) · [Device and SDK](../integration/Runtime.md)
 
-Source review at Dusklight `9f4ebddaec`, Aurora `75237ee`, Borealis `4ac5e705`, TP `def29adbab` and DXVK-Remix `cb88fe03`. Paths below are relative to each checkout. These are proposed boundaries. No DX9 path has been exercised.
+Baseline review at Dusklight `9f4ebddaec`, Aurora `75237ee`, Borealis `4ac5e705`, TP `def29adbab` and DXVK-Remix `cb88fe03`. Paths below are relative to each checkout. See [D3D9 bring-up](../rendering/D3D9.md) for implemented boundaries and remaining limitations. The settings and console now share backend names and parsing.
 
 ## Startup and recovery
 

@@ -25,11 +25,33 @@ Dusklight `src/m_Do/m_Do_main.cpp:562–605,632,803–834` and `src/d/d_s_logo.c
 
 1. Use `pos` and `camera pos` in the game console. Record stage, room, point, layer, player and camera transforms, FOV, time, weather, profile, loaded mods and actual backend. CLI order is stage, room, point, layer. Console `warp` puts point before room (`src/dusk/commands.cpp`). A spawn alone cannot reproduce a view.
 2. Hold still, pan, pass an occluder and return. Repeat with interpolation off and on. Save one reference frame plus a short motion sequence. Repeat across a cold restart. Measure performance separately with development diagnostics off.
-3. When available, compare native DX9 then [Remix with registration off and on](../integration/Runtime.md#hybrid-device-path). No DX9 flag exists at the reviewed game pin. Keep launcher, menu and scene results separate.
+3. Add `--backend d3d9` to the same command for [system DX9 and general Remix](../rendering/D3D9.md). Verify the actual backend and loaded DLL. Keep launcher, menu and scene results separate. Compare [SDK registration off and on](../integration/Runtime.md#hybrid-device-path) once available.
 
 For an isolated future GX test, combine two textured triangles in separate groups, a copy sampled after its source changes, an occluder and a translucent overlay. Vary submission order, target size and colour mask one at a time. This can localize translation errors before an in-game comparison.
 
+## Identity regression
+
+Use [check_identity.py](../../scripts/check_identity.py) with 64-bit Python 3.10+ and a separate local test deployment. In its `rtx.conf`, retain the [project settings](../../config/rtx.conf) and add `rtx.visibleSetDump.maxInstances = 0`. The normal 512-entry cap truncates Ordon. Set `$env:RTX_VISIBLE_SET_DUMP_ENABLE = '1'` in the shell launching the game. Use a repeatable stage and no replacements. The ordinary general runtime supports these snapshots.
+
+From the umbrella root, set `$game` to the absolute game directory and `$gamePid` to that run's process ID. Collect once in a new directory, then relaunch at the same checkpoint and repeat with the second directory and new process ID. The exporter overwrites its JSON file. Use one collector per process.
+
+```powershell
+$source = Join-Path $game 'rtx-remix/logs/remix-visible-set.json'
+python scripts/check_identity.py capture $gamePid $source local/ordon-a --count 24
+# After relaunch, update $gamePid.
+python scripts/check_identity.py capture $gamePid $source local/ordon-b --count 24
+python scripts/check_identity.py check local/ordon-a local/ordon-b
+```
+
+The collector requests full detail by ID with no image flags. The checker rejects truncated and repeated frames. For each current game instance it matches vertex count, index count, index hash and UV hash. To test mesh keys it also holds the albedo hash fixed. To test albedo it holds the geometry component (`meshHash ^ materialHash` on this runtime) fixed. It excludes signatures duplicated in any sample or present in fewer than 70% of frames. Inspect the [limits and findings](../rendering/Identity.md#regression-evidence) before interpreting a low change count.
+
+Use `--start` and `--end` to restrict frame IDs. For the measured Ordon window around frames 155–340, try `--min-shared 300 --max-mesh-changes 7 --max-albedo-changes 4`. Check the seven against the expected vegetation, cloud and particle draws. Inspect albedo changes for deliberate animation such as blinks. Calibrate thresholds on repeated controls for other windows. Each configured limit also requires matching keys across restarts for signatures stable within every run. Exit 1 indicates a threshold failure, 2 invalid input or insufficient coverage. The separate per-draw diagnostic build below explains which draws were submitted and classified.
+
 ## Diagnostics
+
+Use the [pinned runtime diagnostic build and checker](https://github.com/automata-rtx/dxvk-remix/blob/4815d4b71c99af51ae73ea91c7f12801b696c2ef/documentation/DrawDiagnostics.md) for a short window after stage entry. Record the DLL revision. Test visible world geometry with `--require converted`. Investigate `missing_texture_hash`, `vertex_buffer_range` and the first `ui_trigger`. A world draw after early injection can be lost even when its DX9 raster image looks correct. Compare bound stages to selected material slots. Conversion records a front-end decision. Inspect a scene capture for actual mesh keys and replacements.
+
+Run the checker after a clean process exit. Choose the window using the observed scene state. Loading duration can change frame numbers. Match stable parts and their materials across windows. Allow idle animation, weather, haze and particles to vary where expected. Avoid fixed whole-frame draw totals and pixel equality. Keep timing runs on the ordinary build.
 
 Save a bounded trace with revisions and effective options. Correlate simulation tick → presentation and view → pass and target → source part and instance → FIFO range → D3D9 call → Remix decision and capture. Include matrix palette, component hashes, selected textures and revisions, material key, category, injection point and reason. Count unsupported states and retain the first example. Compare traces at the first mismatch. Profile with verbose logging off.
 
