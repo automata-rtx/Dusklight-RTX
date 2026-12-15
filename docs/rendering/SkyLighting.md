@@ -6,7 +6,7 @@
 
 ## Ownership in Remix
 
-At runtime pin `4815d4b7`, the menu's **Sky Brightness** controls `rtx.skyBrightness`. The default is 1. Search under `src/dxvk`.
+In [Sky Tuning](https://github.com/automata-rtx/dxvk-remix/blob/c3073527bbf630339a3fa60bd86d749cbd54ef25/documentation/GeneralRemix.md#sky-tuning), **Sky Brightness** (`rtx.skyBrightness`) sets the visible sky and the base for lighting. **Sky Lighting Multiplier** (`rtx.sky.lightingMultiplier`) scales this base for lighting and reflections together. Both default to 1. Search under `src/dxvk`.
 
 | Path | Consumer |
 | --- | --- |
@@ -14,7 +14,7 @@ At runtime pin `4815d4b7`, the menu's **Sky Brightness** controls `rtx.skyBright
 | Rays leaving the scene | `rtx_render/rtx_context.cpp` fills the ray constants. `shaders/rtx/algorithm/integrator_indirect.slangh` multiplies the directional probe by that brightness on a miss. Also check `geometry_resolver.slangh` for reflections and cache updates and `concept/light/environment_light.slangh` for volumetric sampling. |
 | Display response | `rtx.tonemappingMode` selects global (0) or local (1). `rtx.autoExposure.enabled` changes adaptation. Global exposure bias in `rtx_tone_mapping.cpp` is in stops. `rtx.skyUseProbeForPrimaryRays` changes the visible sample source while retaining the multiplier. |
 
-The pinned controls have no separate sky lighting gain. In a disposable build we held **only** `compositeArgs.skyBrightness` at 1 and varied the ray multiplier. This required no shader edits or game sky replacement. Normal binaries and settings retain the original behavior.
+The early experiments below used a temporary split. The shipped code path in general commit `b0cd2645` and integration commit `c3073527` uses the same two constant buffers without a shader change. At fixed noon and global exposure, moving the multiplier from 1 to 4 kept visible sky near 0.156 and moved the sky mirror from 0.055 to 0.201. Master 0.5 with multiplier 2 gave 0.080 and 0.055. Verified both primary modes, config startup and live changes. One late background dip did not reproduce. Compare repeated steady intervals.
 
 ## Fixed-view tests
 
@@ -48,6 +48,19 @@ For a second pass disable both directional slots while keeping the sky geometry,
 
 At 1 the upper sphere averaged RGB (30,32,45) and the underside (20,18,21). In a separate direct-light-off time sweep the reflected sky changed from blue at noon to warm at 17:00 and dim at midnight. The upper sphere followed the color shift. The test establishes directional contrast and palette response. It cannot establish atmospheric accuracy or isolate the contribution of the visible sun disc.
 
+### Reflected sky versus brighter surroundings
+
+Repeat at fixed noon with the temporary split. Replace the two panels at x = 755 and 985 with the polished sphere material, tilt them −45° and +45° about camera X, and sample their centers using the rectangles below. The first sees open sky and the second sees ground. Keep global exposure fixed. Hold each step for 53 updates and average presentations 31, 35, 39, 43 and 47. The camera and resolved palette stayed stable.
+
+| Secondary brightness | Sun | Visible sky | Sky mirror | Ground mirror | Foreground |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | On | 0.1555 | 0.0553 | 0.4425 | 0.2669 |
+| 4 | On | 0.1554 | 0.2022 | 0.4603 | 0.2858 |
+| 1 | Off | 0.1553 | 0.0547 | 0.0289 | 0.0205 |
+| 4 | Off | 0.1559 | 0.2089 | 0.0705 | 0.0461 |
+
+Both effects occur. A reflection ray escaping to the sky samples the scaled probe directly. A reflected object responds to its own lighting, including sky bounce. Switching off sunlight at 1 reduced the ground reflection by 93% while the sky reflection changed by about 1%. The two gains share a sky input, not a final reflection multiplier. Neither flat mirror experiment establishes an ideal exposure or the gain for rough materials. Recheck these controls before introducing a separate diffuse adjustment.
+
 ### Interior and exposure checks
 
 - **Link's house**, `R_SP01,4,0,0`, noon, no test meshes. The game's celestial eligibility check was false. Five sky draws still reached Remix. With fixed global exposure, the lower screen region measured 0.0012, 0.0079, 0.0204 and 0.0013 at shared brightness 0, 1, 4 and 0. This confirms sensitivity in this room. The controlled recess isolates cover better than an assumption about a specific window or light leak.
@@ -61,4 +74,4 @@ At 1 the upper sphere averaged RGB (30,32,45) and the underside (20,18,21). In a
 
 ## Next decision
 
-Test a default-neutral secondary multiplier in the runtime and constrain exposure at night and sunset. Check polished and rough reflections, diffuse fill and a covered receiver together. If the desired fill still requires excessive reflections, investigate the probe's angular distribution, dynamic range and indirect sampling before replacing the visible sky. Any scattering prototype should use the [resolved game inputs](Sky.md#where-the-colors-come-from), preserve special environments and keep a reversible comparison against the original layers.
+Leave both gains at 1 for now. When revisiting the sky, check exposure at night, dawn and sunset. Check polished and rough reflections, diffuse fill and a covered receiver together. If the desired fill still requires excessive reflections, investigate the probe's angular distribution, dynamic range and indirect sampling before replacing the visible sky. Any scattering prototype should use the [resolved game inputs](Sky.md#where-the-colors-come-from), preserve special environments and keep a reversible comparison against the original layers.
