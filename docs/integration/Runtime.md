@@ -10,6 +10,8 @@
 
 ## Hybrid device path
 
+The optional x64 [water material extension](../rendering/Water.md#one-traced-surface) belongs to the Dusklight integration runtime. The general runtime and system D3D9 use Aurora’s fixed-function passes.
+
 Aurora's `lib/d3d9/device.cpp` registers the ordinary Windows x64 device once with SDK 0.7.1. The SDK is idle during rendering. The umbrella build uses the sibling runtime's header for this source alone. A standalone build without the header or a system DLL without the export keeps ordinary D3D9. A version, function-table or registration failure leaves conversion available on Remix. Repeat the checks after a runtime merge because `public/include/remix/remix_c.h` describes a narrower registration path.
 
 1. Select the intended DLL before device creation. Use its ordinary `Direct3DCreate9Ex` and create the host device with `CreateDeviceEx`. In `src/d3d9/d3d9_main.cpp:26–32,83–84` conversion defaults on. `d3d9_interface.cpp` passes that flag to the device. The SDK's `dxvk_CreateD3D9` passes **false**, and `Startup` uses that factory (`src/dxvk/rtx_render/rtx_remix_api.cpp:2101–2144,2394–2406`). This bypasses conversion on buffered and UP draws (`d3d9_rtx.cpp:1304,1353`).

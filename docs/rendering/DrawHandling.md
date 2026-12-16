@@ -7,7 +7,7 @@ Use a small set of explicit draw decisions. Record the originating pass, target,
 | Draw family | Initial treatment | Required control |
 | --- | --- | --- |
 | World, characters, foliage | Submit capturable fixed-function geometry. Translate base texture, vertex colour, texgen, cutout, blending and normals. | Compare camera motion, mirrored transforms, alpha edges and two materials sharing a shape. |
-| Terrain and roads | Inspect layering before selecting ordinary geometry, terrain baking or decals. | Compare a road edge and bare ground at grazing angles and across a slope. |
+| Terrain and roads | Use [mesh-specific decals](#hyrule-field-roads) for confirmed overlays. | Compare a road edge, bare ground and a second use of the same texture. |
 | Water, particles, glass and emissives | Keep distinct passes. Preserve projection, scroll, depth, ordering and opacity. Rework unsupported TEV combinations individually. | Compare a projected water draw with a projected shadow. Check particle brightness independently of emitted lights. |
 | Fake shadows and baked illumination | Suppress confirmed duplicate contributions only when the traced equivalent is active. | Test [ground discs, real-shadow maps and moving overlays](../history/recovery/DusklightRebase.md#shadow-suppression) independently. Preserve casters, copy channels and framebuffer restoration. |
 | Sky, cloud, fog, sunlight and local lights | Preserve resolved artist values. Replace one component at a time and gate its original contribution separately. | Compare [environment transitions](../history/recovery/DusklightAtmosphere.md), [light lifetime](../history/recovery/DusklightLighting.md), exposure and bloom. Check for double lighting or grading. |
@@ -25,11 +25,19 @@ See [terrain shade, mist and the underwater control](Effects.md) before suppress
 
 ## Hyrule Field roads
 
-The former solution is unknown. Capture the base and road separately, including topology, blend factors, depth writes, bias, UVs and vertex alpha. Disable one draw at a time in a diagnostic run.
+See the [offline stage survey](TerrainSurvey.md) for material names, backing geometry and the limits of automatic classification.
 
-- A single authored surface should keep its own material. For overlapping, mostly horizontal blended ground layers, evaluate the [terrain baker](https://github.com/automata-rtx/dxvk-remix/blob/d70d39c9c8fa5e6006af4cf4bfa38e351e0ce3ec/src/dxvk/rtx_render/rtx_terrain_baker.h#L67-L73) with the correct up axis.
-- For a separate geometric overlay, evaluate [static decal handling](https://github.com/automata-rtx/dxvk-remix/blob/d70d39c9c8fa5e6006af4cf4bfa38e351e0ce3ec/src/dxvk/rtx_render/rtx_options.h#L222-L225). Check the [terrain-to-decal fallback](https://github.com/automata-rtx/dxvk-remix/blob/d70d39c9c8fa5e6006af4cf4bfa38e351e0ce3ec/src/d3d9/d3d9_rtx.cpp#L1276-L1291) when baking is off.
-- Compare seams, flicker, floating edges, opacity, shadows, cost and whether a modder can still target the intended surface. Test the same texture on unrelated geometry. Select the rule by surface behaviour and record the evidence.
+The [starter configuration](../../config/rtx.conf) selects 11 original blended meshes across three tested USA rooms. The [general Remix setting](https://github.com/automata-rtx/dxvk-remix/blob/48ac0f3b24d1926969d167071d72fc67076f221a/documentation/GeneralRemix.md#static-decals-by-mesh) `rtx.decalGeometries` defaults to an empty set and is included in the Dusklight runtime. The game still submits ordinary D3D9 geometry. Only the configured hashes opt in. The survey does not automatically tag materials by name.
+
+At noon in `F_SP121,0,0,0`, ordinary alpha blending produced dark borders. Terrain textures with baking disabled and `rtx.terrain.terrainAsDecalsEnabledIfNoBaker` cleared them. Direct static decal tags did too. The terrain fallback in `d3d9_rtx.cpp` selects the same category. No bake or global change to the baker is required. At 1280×720 a 20×20 road patch at (1100,400) rose from 61 to 111 in mean display brightness (0–255) with mesh selection. A sky patch stayed within one level.
+
+| Field room and spawn | Regression check |
+| --- | --- |
+| 0, 0 | Sweep across the foreground transition and distant slope. Keep the 2316-vertex overlay `e4483b0afc9f8858` separate from the opaque base. |
+| 6, 3 | Check the left bank, dirt tracks and brick path. Look for `TuchiMichi`, `RengaMichi`, `Kusa` and `mizusoko` in the J3D labels. Keep the tree shadows cast by Remix. |
+| 10, 7 | Check both paths and the bank behind the central rock. Texture `6865da1ee4ab0232` from room 0 also covers the 525-vertex `Jari_A` mesh `e13ca63411fa424e`. Tagging it as a decal made the patch by the water change abruptly on turns. Leave that mesh untagged. |
+
+For another region, match original `hashInfo.meshHash` in the visible set against the J3D shape and the captured draw. Look for source alpha over inverse source alpha, depth testing without depth writes and varying vertex alpha. These are clues only. Confirm a backing surface and compare both directions of camera travel before adding a hash. In the tested runtime the selected instance mask changed from 4 to 10. Recheck after hash rule changes or repacking.
 
 **Terrain replacement risk.** `rtx_types.cpp:390–432` uses the first colour texture hash for several categories. `rtx_context.cpp:3010–3056` can substitute baked material data and only accepts opaque replacements for baking. At `cb88fe03`, `rtx_terrain_baker.cpp:383–393` passes stage **7** from `rtx_replacement_material_texture_type.h:51` to `getColorTextureSlot`. The accessor directly indexes a **two-entry** array in `rtx_materials.h:2066–2068,2110–2114`. Resolve this stage-versus-slot mismatch in the general runtime before relying on replacement baking. Its effect on actual road draws is unknown. Test original layers independently.
 
@@ -52,6 +60,12 @@ Follow conditional branches in Dusklight `src/m_Do/m_Do_graphic.cpp::mDoGph_Pain
 ### Observed boundaries
 
 Keep submission order. The title ride, Ordon and Hyrule Field samples each had one orthographic trigger per frame. In Ordon the untextured `trimming` draw started the raster pass. Opening F1 added raster draws after that boundary. No HUD SDK calls are needed for these cases.
+
+**Letterboxing.** `m_Do_graphic.cpp::trimming` submits four untextured orthographic trapezoids with zero RGB and alpha and blending disabled. Zero alpha still writes black here. Aurora's `decode_d3d9_draw` recognises that single-stage zero output before the ordinary white modulation fallback. Preserve the draw as a possible UI trigger even when the bars collapse.
+
+**Item wheel.** `d_menu_window.cpp::dDlst_MENU_CAPTURE_c::draw` pauses and captures the framebuffer, then submits that image behind the menus. Aurora's DX9 `texture.cpp::bind_stage` rejects framebuffer copies. Check for a frozen image of the last rendered world before HUD, including resize, close and reopen. A sky-only background is a failure. Avoid globally accepting copy textures, which would also expose [water distortion geometry](Water.md#ma02--distortion-of-the-existing-scene).
+
+The four selection corners come from `d_menu_ring.cpp` creating `dSelect_cursor_c(2, ...)`. In `d_select_cursor.cpp` this selects `zelda_select_cursor_4parts.blo` with colour and texture animation. Check the corner masks and their blend state independently of both the background capture and the perspective targeting cursors.
 
 The [two targeting cursors](https://github.com/automata-rtx/dxvk-remix/commit/a2e88fc0) draw in perspective in `dComIfGd_drawOpaList3Dlast`. A temporary probe forced each cursor through the game's attention renderer and matched GX pass labels to D3D9 submissions. Before tagging, Remix converted all three pieces of each cursor ahead of `trimming`. With [rtx.uiTextures](../../config/rtx.conf) the first piece triggered rasterisation and the next two stayed raster in 24 frames per colour. Tag only yellow `notice_cursor_main8` and red `notice_cursor_kage_taki`. Red's later draws use the white `F_btk_dummy`, which could trigger early on unrelated materials.
 

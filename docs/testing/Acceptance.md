@@ -8,12 +8,22 @@ Compare the original renderer, native DX9, DX9 with general Remix and, when pres
 | --- | --- |
 | Repeated scenery in Ordon and Hyrule Field | Compare stationary, moving camera, culling, room return and two cold launches. Zero unexplained changes per expected mesh variant and zero unintended aliases. Compare captured keys with live lookup. |
 | Character close-up and two animated instances | Rigid and weighted parts follow independent poses. Gaze, blinks and expressions survive without mesh churn. Inspect single-frame and animated exports in the modding workflow. Record editable parts and any missing rig data. |
-| Roads, foliage, water and shadows | Check Hyrule Field, Faron Woods and a shoreline at multiple angles. Preserve intended layers and cutouts. No duplicate shadows, lost water projection or category leakage. |
+| Roads, foliage, water and shadows | Check Hyrule Field, Faron Woods and a shoreline at multiple angles. Preserve intended layers and cutouts. No duplicate shadows or category leakage. Check [water](../rendering/Water.md#verification) above and below the surface. Preserve independent shores and falls. Keep unsupported framebuffer projections out of the scene. |
 | Targeting and transitions | Exercise HUD on/off, menus, letterboxing, cutscenes, fades and target changes. Record the injection draw and surrounding passes. No missing world elements or duplicated UI. |
 | Environment and recovery | Compare dawn, noon, dusk, rain, an interior and Twilight. Test camera cuts, scene reload, disabled extensions and device recreation. No stale lights, doubled effects or abrupt unintended palette jumps. |
 | Performance | Compare repeated warm runs and cold traversal separately. Record hardware, settings, median and 95th percentile frame time, CPU submission, uploads, skinning, acceleration structure builds/refits, GPU shading, memory and stalls. Set budgets from baseline measurements. Investigate regressions before accepting a new path. |
 
+## Hyrule Field motion check
+
+The first playtest reported roughly 100 FPS in Hyrule Field with Ultra, DLSS Quality, Ray Reconstruction preset F and frame generation off. This is a user observation without a fixed camera route. Use matching settings for comparisons and record frame times on the same route before drawing performance conclusions.
+
+The reported issue is intermittent lighting flicker on foliage and distant mountain cutouts during motion. Its cause remains unconfirmed. Hold still, pan quickly, stop, then move Link and stop again. Track brightness inside the same visible surfaces, with nearby stable ground as a control. Record changes in shadows, instance visibility, mesh hashes and alpha coverage separately. A shimmering silhouette alone does not reproduce the report.
+
+Check the shape of the blue-to-white sky transition during a separate slow pan with time held fixed.
+
 ## First control scene
+
+**Startup control.** If the x64 runtime crashes during presentation setup, repeat with `rtx.dlfg.enable = False` in the test deployment's `rtx.conf`. During the water tests both the general and integration DLLs intermittently faulted at the same offset in `nvoglv64.dll` with frame generation enabled. Record the setting for both sides of any comparison. This workaround does not establish the root cause.
 
 **Proposed, unrun.** Start with the existing Windows renderer. Check a normal launcher session first, then try a repeatable stage entry. In PowerShell set `$dvd` to a validated local image and `$profileDir` to a separate test data directory. Use a clean deployment as described in [mod isolation](../integration/NativeMods.md#clean-test-runs).
 
