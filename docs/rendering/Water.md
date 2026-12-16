@@ -53,13 +53,29 @@ All five samples selected a 304×224 copy on map 0 and an animated 32×32 I4 `M_
 
 ## One traced surface
 
-When updating the pins, check the [J3D shape markers](https://github.com/automata-rtx/dusklight/blob/3965b8b0c91b4a5a588a9455b1c0bc52007461e8/libs/JSystem/src/J3DGraphBase/J3DPacket.cpp), [Aurora submission](https://github.com/automata-rtx/aurora/blob/29511a7f88554ebe3bdc28f6782e8e92a5149d44/lib/d3d9/device.cpp) and [runtime receiver](https://github.com/automata-rtx/dxvk-remix/blob/d291b3a5777976bbbfd8b5ef7e2e198f2faea15d/src/dxvk/rtx_render/rtx_scene_manager.cpp) together. The general Remix branch lacks the water export. Use the runtime pinned by the umbrella to test ripples.
+When updating the pins, check the [J3D shape markers](https://github.com/automata-rtx/dusklight/blob/696f8de194531a3bdd4cdc8550b6178ae21aa75b/libs/JSystem/src/J3DGraphBase/J3DPacket.cpp), [Aurora submission](https://github.com/automata-rtx/aurora/blob/65a492f11b53e2460b4c39a5e0b4fb2ae391bdc1/lib/d3d9/device.cpp) and [runtime receiver](https://github.com/automata-rtx/dxvk-remix/blob/ce4345c3f4d26c3dc393b986fcb4e239222ee9df/src/dxvk/rtx_render/rtx_scene_manager.cpp) together. The general Remix branch lacks the water export. Use the runtime pinned by the umbrella to test ripples.
 
 - **Group.** Dusklight's `J3DPacket.cpp` brackets matching normal and fast shape draws with a GX FIFO marker. The model address is an opaque token for grouping within this frame only. Never use it for replacement identity. Aurora's `lib/d3d9/water.hpp` pairs the named roles with decoded GX state after texture binding. This assumes the known roles on one model belong together. Check coverage again for new models.
 - **Choose.** Prefer textured MA09. If an MA06 Nigori companion exists, take its palette and omit its duplicate mesh. For the untextured river multiply, use the textured MA06 instead. With a companion, omit the matched WaterKasan glint and Lakebed nami waves. Preserve the scaled lake variant that extends past the surface, TakiKasan falls, mizugiwa shore and independent flows. Never classify by texture alone.
-- **Submit.** Aurora resolves the optional x64 `HRESULT WINAPI DusklightWaterV1(IDirect3DDevice9*, DWORD argb, DWORD opacity)` in the loaded D3D9 module. Without the export the fixed-function passes remain. The extension keeps the original indexed draw and slot 0 for replacement lookup. It saves and restores the D3D9 material around the draw. In the integration runtime's `rtx_scene_manager.cpp`, Emissive.a = −0x445701 identifies the snapshot, Diffuse carries normalized C1 ARGB and Ambient.a carries K3 alpha (0–255 normalized). Missing murk defaults to 0x00abdce4 and 128. Palette changes invalidate material reuse. Explicit replacements and portals retain priority.
+- **Submit.** Aurora prefers the x64 export `HRESULT WINAPI DusklightWaterV2(IDirect3DDevice9*, DWORD argb, DWORD opacity, DWORD densityPercent)`. V1 omits the last argument and defaults to 100%. Without either export the fixed-function passes remain. The extension keeps the original indexed draw and slot 0 for replacement lookup. It saves and restores the D3D9 material around the draw. In `rtx_scene_manager.cpp`, Emissive.a = −0x445701 identifies the snapshot, Diffuse carries normalized C1 ARGB, Ambient.a carries normalized K3 alpha and Ambient.r holds the density scale. Missing murk defaults to 0x00abdce4 and 128. Density and palette changes invalidate material reuse. Explicit replacements and portals retain priority.
 - **Shade.** The runtime assigns a translucent material with IOR 1.333. Tint = `0.1 + 0.88 × C1.rgb`, attenuation distance in game units = `100 / (0.15 + K3.a × (0.5 + 0.5 × C1.a))`. These are artistic approximations. They do not reconstruct the original depth mask or simulate an underwater volume.
-- **Ripple.** I4 replicates intensity across RGBA. It carries no independent normal components. Aurora's `lib/d3d9/water_normal.hpp` treats the ripple as height, takes a wrapping Sobel gradient at strength 0.35 and encodes a linear octahedral normal in RG. Cache it with the source texture and use slot 1 with the game's first scrolling transform. Leave Remix's extra water animation off. A murk-only surface remains smooth.
+- **Ripple.** I4 replicates intensity across RGBA. It carries no independent normal components. Aurora caches one linear octahedral normal map in slot 1. Converted mode samples it twice. Procedural mode uses simulated wind detail on horizontal animated water. A murk-only surface remains smooth.
+
+### Ripple direction
+
+The original MA09 mask controls shimmer. For the City entrance (`cc_MA09_SuiroWater_v`), 31,203 of 65,536 base texels in `M_Water_mip4_060314b` are pure white on GZ2E01 revision 0. Use dark strokes as crests (`1 − intensity`). Inverting the old convention alone reversed the highlights but retained long glossy streaks.
+
+For masks at least 8×8, mix the broad height (0.56) with a finer offset copy (0.22) before smoothing and the wrapping Sobel gradient. On square masks the integer transform `(2u + v, 2v − u)` rotates the detail by about 27° and repeats it √5 times as fast without a seam. Rectangular masks use 2× tiling. The lower broad weight compensates for blending two moving normals. These weights are artistic choices.
+
+Aurora computes `(-dH/dU, -dH/dV, 1)` before packing. In Remix, `surface_interaction.slangh` passes transformed UVs to `genTangSpace`, which corrects bitangent handedness. The translucent shader calls `unsignedOctahedralToHemisphereDirection` in `packing.slangh`. RG encodes the sum and difference of the slopes after L1 projection. To reverse relief, negate **both** slopes before packing. Flipping just the packed green channel swaps the decoded axes.
+
+### Two moving samples
+
+In the Dusklight runtime, `SceneManager::submitDrawState` sets the surface's `isAnimatedWater` bit only for the generated translucent material with a normal. Explicit material, portal and mesh replacements retain their own handling. Avoid tagging the shared mask texture globally. The translucent shader blends two samples using reoriented normal mapping. No new geometry, per-frame image synthesis or additional normal texture is needed.
+
+The City entrance and Fishing Pond had MA09 transforms approximately 170° apart. [The project configuration](../../config/rtx.conf) leaves the game's first scroll intact (zero extra primary motion) and adds (−0.072, −0.060) UV units per second to the second sample. This approximates the opposing motion. Remix uses its own clock and the same basis for both samples, so the second pass can drift during pauses or game speed changes. The velocity options affect other surfaces using Remix animated water too. Check `rtx.translucentMaterial.animatedWaterEnable` (default on) if the second sample disappears. The optional `rtx.waterSim` is separate and can override normals.
+
+For regression checks, compare the City entrance and `F_SP127,0,0,0` starting view at noon and 25% density. Check the bright reflection to the right of the player in the City pool and the distant cliff reflections at the pond. Expect differences in ripple phase across launches.
 
 ## Tuning in Dusklight
 
@@ -67,15 +83,29 @@ Use **F1 → Remix → Water** in DX9. The centered window uses Dusklight's grap
 
 | Control | Profile key | Default | Range | Effect |
 | --- | --- | --- | --- | --- |
-| Ripple Strength | `remix.rippleStrength` | 100% | 0–300% | Multiplies the original 0.35 slope. Zero omits the normal map. |
+| Ripple Source | `remix.proceduralWater` | Converted | Converted / Procedural | Left and right switch live. Requires the V2 integration and a registered SDK with configuration support. |
+| Water Density | `remix.waterDensity` | 25% | 0–300% | V2 only. At the default, the same tint takes four times the baseline distance (100%). Zero uses unit transmittance and preserves reflection and refraction. Reset the row to apply the default to an existing saved override. |
+| Ripple Strength | `remix.rippleStrength` | 100% | 0–300% | Scales the 0.35 Sobel strength for both converted layers. At zero, Converted omits the map. Procedural retains a flat map to mark eligible surfaces. |
 | Ripple Size | `remix.rippleSize` | 100% | 25–400% | Changes spacing using the UV scale and rotation basis. Leaves the scrolling offset and projection row intact. |
 | Ripple Smoothing | `remix.rippleSmoothing` | 0% | 0–100% | Blends the height mask toward a wrapping five-tap binomial blur along each axis before computing slopes. |
 
-Values are integer percentages. `applyRemixWaterSettings` runs at startup and on config changes. Aurora rebuilds the cached normal on demand when the source, strength or smoothing changes. Size only changes the submitted texture transform, which can also affect replacements that inherit it. Check the primary texture and mesh hashes for stability. The derived normal and instance material hashes can change during tuning.
+Density applies to both modes. Strength, size and smoothing tune the converted pattern and survive source changes. Aurora rebuilds the cached normal on demand when the input texture, strength or smoothing changes. Size changes the submitted texture transform, which can affect replacements that inherit it. Check the primary texture and mesh hashes for stability. Derived normal and instance material hashes can change during tuning.
+
+Aurora sets `rtx.waterSim.enable` through the SDK at startup and when changing sources. Procedural also enables `rtx.waterSim.detail`. These are runtime-wide settings for animated water. The starter disables silhouette rays and sets parallax steps to zero to match the wind-only preview. `RtxWaterSim::prepareSceneData` can start detail one frame after activation. Switching off releases simulation resources. No performance measurements yet.
 
 ## Verification
 
-Run with the [visible set](../testing/Acceptance.md) and no replacements. Compare the mesh, base UV, index and material hashes over two launches at the same clock and camera. Check drawn pixels separately from submitted instances. The integration DLL logs `Dusklight water v1` on first conversion.
+Compare 100%, 50% and 0% looking down at the same bottom from above. A reflection at grazing angles can still hide the bottom at 0%. Check both smooth and rippled surfaces. A persistent opaque sheet warrants checking the layers and material override before changing the density further.
+
+The City in the Sky entrance (`D_MN07`, room 0) uses lowercase `MA06_nigoriWater_v_x`. Its 36 triangles sit four units below the 36-triangle MA09 surface. Faron Woods (`F_SP108`, room 1) uses `MA06_water_v_x` and a 333-triangle MA09 surface with matching bounds. Both pairs use the same stored TEV operations as Lake Hylia. Earlier name matching missed those MA06 draws. The live City trace showed one skipped murk pass and one translucent rippled surface. The separate City glass and Faron room 1 still need checks.
+
+**City entrance regression.** At noon, use eye (−300, 570, 6800), target (0, −260, 5570) and 53° vertical FOV. At 25% density, adding `0x747dea340f9b6a99` to `rtx.particleTextures` removed rectangular cuts in the pool. All 44 matching wind quads gained the particle category in the comparison. This tag applies wherever the texture appears. Check for shared use if other effects change.
+
+With the tag active, separate launches at 0%, 25%, 50%, 100% and 300% confirmed the floor was clearest at 0%, still easy to see at 25%, dimmer at 50% and largely hidden by 100%. The change to 300% was most visible on the shallow steps. Reflections persisted at 0%. This tests profile values loaded at startup.
+
+**Live switch.** An instrumented City entrance run opened the Ripple Source tuner and drove its right, left and right commands at frames 280, 380 and 480. Backbuffer samples over the same reflection changed with each switch. The runtime created the simulation twice. Returning saved Procedural and a restart restored it. Repeating with converted strength zero alternated between smooth water and wind waves. This exercised the tuner directly, bypassing menu navigation.
+
+Run with the [visible set](../testing/Acceptance.md) and no replacements. Compare the mesh, base UV, index and material hashes over two launches at the same clock and camera. Check drawn pixels separately from submitted instances. The integration DLL logs `Dusklight water: translucent surface` with or without a ripple map on first use of each path.
 
 | Controlled check | Observed result |
 | --- | --- |
@@ -86,6 +116,18 @@ Run with the [visible set](../testing/Acceptance.md) and no replacements. Compar
 | Lakebed `D_MN01,3,0,0` | A test-only switch and event triggered `d_a_obj_lv3Water2.cpp`. The 104-vertex surface followed Y translations 0 → 374.2 → 600, with separate 202-vertex shore. This checks movement only. |
 
 The camera, clock and event overrides were test-only. Still check lowering, other producers such as `d_a_obj_lv3Water.cpp` and `d_a_obj_groundwater.cpp`, and underwater appearance during normal play.
+
+## Experiments under consideration
+
+Source review only. Keep the water IOR at 1.333 as the control. The Remix IOR scale affects all translucent materials. At the City entrance, reducing the scale to 0.90 exposed more floor but left sharp reflections.
+
+**Scattering.** Start with a palette-driven approximation on explicitly marked water. In `algorithm/geometry_resolver.slangh` both camera-medium and refracted segments already compute transmittance T. Test adding `incoming throughput × (1 − T) × source radiance` before attenuation. Use bounded linear radiance modulated by lighting, avoid double counting on misses and keep density zero clear. This can reuse existing ray distances. It will not produce shadowed shafts or soften reflections. Carry water identity on the medium material, including cache identity. The animated surface bit misses smooth water.
+
+For submerged cameras, `d_camera.cpp` tests water height at the eye. No live binding to `SetCameraMediumMaterial` exists yet. Check the SDK's `remixapi_medium_test.cpp` first, then exercise Ordon above, below and above water. Bind the matching translucent medium while submerged, clear on exit and rebind after scene changes. Check the original `dKy_undwater_filter_draw` for double tint. Include glass, night, off-screen surfaces and dry controls.
+
+**Reflection sharpness.** Test `rtx.waterSim.waveSlope` and `wavePeakLengthMeters` first. Inspect the short-wave fade in `water_sim_surface.slangh::waterSimEvalDetail` for grazing views. Retaining finer detail risks shimmer. Proper roughness requires coordinated changes to the perfectly sharp reflection and transmission assumptions in `translucent_surface_material_interaction.slangh`, primary surface replacement in the geometry resolver, sampling probabilities, direct lighting and denoiser guides. Merely switching off reflection replacement risks losing that path.
+
+Compare warmed median and 95th-percentile GPU frame times for the same camera and quality settings with frame generation off. Include a pool filling the screen, a shoreline and dry ground. Check motion, grazing angles and underwater views separately. The live switch measurements above are visual checks, not timings.
 
 ## Which meshes overlap
 

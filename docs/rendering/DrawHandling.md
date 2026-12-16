@@ -7,7 +7,7 @@ Use a small set of explicit draw decisions. Record the originating pass, target,
 | Draw family | Initial treatment | Required control |
 | --- | --- | --- |
 | World, characters, foliage | Submit capturable fixed-function geometry. Translate base texture, vertex colour, texgen, cutout, blending and normals. | Compare camera motion, mirrored transforms, alpha edges and two materials sharing a shape. |
-| Terrain and roads | Use [mesh-specific decals](#hyrule-field-roads) for confirmed overlays. | Compare a road edge, bare ground and a second use of the same texture. |
+| Terrain and roads | [Classify terrain overlays](#hyrule-field-roads) and keep mesh tags for confirmed exceptions. | Compare a road edge, bare ground and a second use of the same texture. |
 | Water, particles, glass and emissives | Keep distinct passes. Preserve projection, scroll, depth, ordering and opacity. Rework unsupported TEV combinations individually. | Compare a projected water draw with a projected shadow. Check particle brightness independently of emitted lights. |
 | Fake shadows and baked illumination | Suppress confirmed duplicate contributions only when the traced equivalent is active. | Test [ground discs, real-shadow maps and moving overlays](../history/recovery/DusklightRebase.md#shadow-suppression) independently. Preserve casters, copy channels and framebuffer restoration. |
 | Sky, cloud, fog, sunlight and local lights | Preserve resolved artist values. Replace one component at a time and gate its original contribution separately. | Compare [environment transitions](../history/recovery/DusklightAtmosphere.md), [light lifetime](../history/recovery/DusklightLighting.md), exposure and bloom. Check for double lighting or grading. |
@@ -25,9 +25,9 @@ See [terrain shade, mist and the underwater control](Effects.md) before suppress
 
 ## Hyrule Field roads
 
-See the [offline stage survey](TerrainSurvey.md) for material names, backing geometry and the limits of automatic classification.
+The Dusklight runtime accepts a [per-draw static decal request](TerrainSurvey.md#automatic-classification) for roads, paving and selected Faron Woods and Lake Hylia transitions. It leaves the terrain baker and texture tags alone. A name match by itself is insufficient.
 
-The [starter configuration](../../config/rtx.conf) selects 11 original blended meshes across three tested USA rooms. The [general Remix setting](https://github.com/automata-rtx/dxvk-remix/blob/48ac0f3b24d1926969d167071d72fc67076f221a/documentation/GeneralRemix.md#static-decals-by-mesh) `rtx.decalGeometries` defaults to an empty set and is included in the Dusklight runtime. The game still submits ordinary D3D9 geometry. Only the configured hashes opt in. The survey does not automatically tag materials by name.
+The [starter configuration](../../config/rtx.conf) retains all 11 original mesh tags across three tested USA rooms. Five overlap the road candidates and six cover other surfaces. The [general Remix setting](https://github.com/automata-rtx/dxvk-remix/blob/48ac0f3b24d1926969d167071d72fc67076f221a/documentation/GeneralRemix.md#static-decals-by-mesh) `rtx.decalGeometries` remains an independent fallback, including on runtimes without the new export. Both paths select the same category once.
 
 At noon in `F_SP121,0,0,0`, ordinary alpha blending produced dark borders. Terrain textures with baking disabled and `rtx.terrain.terrainAsDecalsEnabledIfNoBaker` cleared them. Direct static decal tags did too. The terrain fallback in `d3d9_rtx.cpp` selects the same category. No bake or global change to the baker is required. At 1280×720 a 20×20 road patch at (1100,400) rose from 61 to 111 in mean display brightness (0–255) with mesh selection. A sky patch stayed within one level.
 

@@ -1,6 +1,6 @@
 # Terrain overlay survey
 
-**Start automation with roads and paving.** Keep [mesh overrides](DrawHandling.md#hyrule-field-roads) for ambiguous surfaces. This is a candidate survey only. It does not change draw classification.
+**Automatic selection covers roads, paving and reviewed edge materials in Faron Woods and Lake Hylia.** Keep [mesh overrides](DrawHandling.md#hyrule-field-roads) for ambiguous surfaces. The offline survey measures candidates. Actual classification depends on submitted draws.
 
 ## Evidence
 
@@ -31,9 +31,35 @@ Earlier captured draw counts, culling, blend, depth and alpha ranges matched the
 - Room 0 material 24 and room 10 material 16 are both `dd_MA00_Jari_A_v_x` with `I_tuchi128`, `I_kumo`, three TEV stages, identical blend and depth state, and five alpha values spanning 0–255. The first is tagged. Tagging the second disturbed a patch near water. The prominent 2316-reference overlay in room 0 is **another** material, `ii_MA00_Jari_A_v_x`. Preserve that prefix and test the cases independently.
 - Room 6 `dd_MA00_mizusoko_v_x` is a bottom layer. Keep [traced water](Water.md) and its controls independent. Avoid inferring a surface role from the word `water` or `mizu` alone.
 
-## Proposed integration
+## Faron Woods and Lake Hylia
 
-Classify original stage shapes once when the material name is available. Follow the existing J3D shape scope through the GX FIFO and validate the final decoded draw in Aurora. Preserve the original geometry and texture identity. A confirmed overlay can request Remix's static decal category directly for that draw. Keep unknown draws unchanged. Compare automatic decisions with the existing hashes before retiring any. Use the sampled geometry test offline only.
+The first road rule missed all Lake Hylia blends and all but one Faron Woods candidate. In `F_SP108` the transition names use `MA04_Kiwa` followed by terms such as Tuti, Kusa, Kabe and Rock. In `F_SP115` room 0 look for `dd_MA00_seal_v_x` and `ee_MA00_kusa_v_x`. Room 1 adds `dd_iz_koke_v_x` and `aa_box_yuka02_v_x`. Keep the bird pattern, doors, mist, water and distant mountain cards separate.
+
+For these two stages we checked steep surfaces offline too. For each triangle use its largest absolute normal component as the projection axis. At the same three interior samples used below, check for an opaque triangle within 10 units **in either direction** on that axis. Weight by 3D area. The 30 additional shapes had at least 90% nearby coverage. Faron's `gg_MA04_KiwaKusaA_v_x` scored 98.4% in room 0 and 0% in room 1. The room rules preserve this difference. Proximity cannot establish draw order or safe decal behaviour. The excluded Field room 10 gravel scored 99.7% by this measure.
+
+## Automatic classification
+
+1. In DX9, `daBg_c::createHeap` checks room shape names once with `src/dusk/terrain_overlay.hpp`. Only matching instance packets get the candidate flag. `J3DPacket.cpp` brackets both shape draw paths with `GX_AURORA_TERRAIN_OVERLAY` in FIFO order. Water labels take priority.
+2. After texture binding, Aurora's `gx::is_terrain_overlay` requires a textured perspective colour draw with back-face culling, LEQUAL depth testing, no depth writes, ordinary source-alpha blending and varying alpha among referenced vertices. Both alpha comparisons must be ALWAYS. Accept OR from MAT3 and AND from `J3DPEBlockXlu`. Exclude sky, water and indexed matrix palettes. A constant-alpha subdraw can miss even if the full shape varies. Keep backing tests offline.
+3. During replay, the optional x64 `DusklightStaticDecalV1(device, &previous)` saves the material and marks only Emissive.a with −0x444301. Aurora restores the material after submission. System D3D9 and general Remix lack the export and receive the ordinary draw. Geometry, UVs and texture bytes stay unchanged.
+4. In the integration runtime, `rtx_types.cpp::setupCategoriesForGeometry` accepts the captured marker or a configured mesh hash. Both routes require blending and defer to existing decal, terrain and sky classifications. No per-frame hash list updates or external geometry submissions are needed.
+
+## Verification
+
+An offline check fed the compiled name and draw filters all 6,038 survey rows using stored state and synthetic vertices with the recorded alpha extrema. Of 81 name matches, 75 passed (45 roads, 26 further Faron shapes and four lake shapes). All 12 Field controls agreed, including the room 10 gravel exclusion.
+
+**Live comparison.** In an instrumented DX9 build with Remix, toggle only Aurora's automatic overlay marker. Keep the 11 fallback hashes enabled. Both tests used room 0, noon, a fixed 53° vertical field of view and 1280×720 captures. The following mesh hashes stayed stable as the category changed from 0 to 4096 (static decal).
+
+| Stage and camera (eye → target) | Visible result |
+| --- | --- |
+| `F_SP108` (−15750, 420, 1150) → (−15760, 0, 360) | The dark polygonal ring around the clearing disappeared. Visible meshes included `a47d1ef7248c510e`, `191c7fef27cd59b9` and `8561c693cee8769b`. A fourth marked mesh drew no pixels in this view. |
+| `F_SP115` (−103810, −17680, 54850) → (−103460, −18220, 55590) | The black patches along the rocky bank cleared. Both `04998083e72b4936` and `997bb4e03cf84ffb` remained visible. |
+
+Other rooms and viewing angles still need visual checks.
+
+Start in each affected room. Look for `Dusklight terrain: accepted automatic static decal` or `accepted geometry hash fallback` in the Remix log. Each message fires once per process and proves only that one draw took that path. Use per-draw diagnostics to attribute a particular mesh. Inspect the lake dirt and grass and Faron's rock and grass edges from both directions.
+
+For that check, use a temporary config omitting only the five overlapping hashes (`1c383e5dc98b2ac0`, `71250eb1e9d559ec`, `308df866a223e849`, `99197a795d42af73`, `7c1010c7731981c9`). Confirm those draws still become static decals. Check the six remaining fallback tags, untagged gravel, opaque ground sharing a texture and the next unmarked draw. Compare rooms 4 and 15 on camera turns before widening the rule. Leave the starter config intact.
 
 ## Repeat the survey
 
