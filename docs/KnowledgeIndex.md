@@ -4,6 +4,7 @@ Start with the row for your change. The second column links the design or test. 
 
 | Task | Read first | Check alongside it |
 | --- | --- | --- |
+| Prepare a Windows preview | [Public alpha checklist](testing/WindowsAlpha.md) | [Workspace and pins](Workspace.md), [renderer checks](testing/Acceptance.md) |
 | Run or extend DX9 | [Backend, fixed-function rules and limits](rendering/D3D9.md) | [Automated checks](testing/Acceptance.md#diagnostics), [GX translation](rendering/FixedFunction.md) |
 | Setup, pins or upgrades | [Workspace](Workspace.md) | [Windows baseline decision](decisions/WindowsBaseline.md), [general runtime merge checks](https://github.com/automata-rtx/dxvk-remix/blob/codex/remix-general/documentation/GeneralRemix.md#upstream-merge-checklist) |
 | Choose a hook or owner | [Project guide](ProjectGuide.md) | [Source map and pitfalls](reference/SourceMap.md) |
