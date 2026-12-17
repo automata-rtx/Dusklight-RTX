@@ -49,7 +49,35 @@ See [sky inputs and rendering tests](Sky.md) for the layer breakdown and [sun an
 | Moon exceptions | In **both** game trees `d_a_obj_tmoon.cpp::draw` can write actor position. `d_kankyo_rain.cpp` (Dusklight 2521–2582, TP 2328–2383) forces moon alpha in `F_SP200`, uses absolute position on layer 0 and overrides nighttime `F_SP103` with eye-relative (3900, 8052, −9072). | A hook on `setSunpos` alone misses these changes. Record final disc placement and alpha. A visible disc need not imply a directional light. |
 | Weather and visibility | `d_kankyo_rain.cpp:323–442` uses five delayed depth samples, updates visibility and changes colour ratios. | Keep simulation alive when hiding sprites. Separate weather, sun alpha and occlusion. Test [depth feedback](FixedFunction.md#copies-and-depth-feedback), camera cuts and a sun near the widescreen edge. |
 | Fog | The palette sentinel 0xff in `d_kankyo.cpp:2354–2364` skips normal palette writes. Global and per-actor fog reach `GXSetFog` around 9434 and 9469. Remix `rtx_scene_manager.cpp:872–895` selects the first unreplaced fog. | Mark stale fields invalid. Compare both producers, draw order and final medium through room and underwater transitions. |
-| Local lights | In `d_kankyo.cpp:8648–8693` temporary lights fill spare room slots and can receive a Y offset of 200 or `field_0x127c`. | Compare stay-room sources before substitution with effective slots after it. Avoid duplicating celestial or temporary sources. Check despawn, particle lifetime, scene scale and measured falloff. Remix `rtx_options.h:306,1525` uses 100 × sceneScale world units per metre. |
+| Local lights | In `d_kankyo.cpp` temporary lights fill spare room slots and can receive a Y offset of 200 or `field_0x127c`. | Compare stay-room sources before substitution with effective slots after it. Avoid duplicating celestial or temporary sources. Check despawn, particle lifetime, scene scale and measured falloff. Remix `rtx_options.h:306,1525` uses 100 × sceneScale world units per metre. |
+
+### Actor lights
+
+For a narrow or angular pool of light on a flat wall, check [planar wall normals](Identity.md#planar-wall-normals) before adjusting power or radius.
+
+[Dusklight](../../projects/dusklight/src/dusk/actor_lights.hpp) samples active actors at painter entry, including off-screen sources. Use the requested profile (`fopAcM_GetProfName`) before casting. The copied name of `fireWd2` aliases a candle. The vanilla light registry mixes physical and gameplay lights such as magnetic boots, and GX slot selection uses `mPow` as a distance clue. Each supported actor supplies its own activation, world position, colour and relative animation. Temporary fire paths use the original warm (188,102,66) tint and fade. A flame using two vanilla paths still gets one sphere.
+
+| Source | Radius in game units | Reference power |
+| --- | ---: | ---: |
+| FireWood, TimeFire, KtOnFire | 7 | 100 |
+| FireWood2 | 10 | 100 |
+| Lv1 (both types), Lv2, Lv3, TvCdlst and Po candles | 5 | 20 |
+| Player lantern at its live flame | 5 | 42 |
+| Special chest opening through demo frame 151 | 12 | 80 |
+
+Power is a tuning scale. SDK radiance per channel is `power × actor strength × (channel / 188) × (10 / radius)²`. This keeps total output steady when adjusting shadow softness. Radius describes the emitter surface. No extra flicker is synthesized.
+
+[Aurora](../../projects/dusklight/extern/aurora/lib/d3d9/local_lights.hpp) copies the snapshot and reconciles [retained spheres](../integration/Runtime.md) before draw replay. Scene ID, actor ID and emitter role define identity. Only changed properties trigger updates. A skipped sample retains existing lights. An empty snapshot clears them, including on play scene deletion. Collection requires a registered Remix device with all three light functions. The isolated SDK test build disables collection.
+
+**Verified in Remix.** Kakariko `R_SP109,2,1,0` had three lights. Compare with the snapshot suppressed at fixed exposure from eye (-1540,840,-1280) toward (-1200,880,-1860). Check spill on both stone walls and the floor. The SDK stopped receiving changes once the fade finished. `D_SB01` room 1 had four steady lights. In an isolated `D_MN10` room 1 run, driving only the two animated candles' switch inputs gave 80–100% pulses, a fade and both removals. The [mock tests](../../projects/dusklight/extern/aurora/tests/d3d9_local_lights_test.cpp) cover handle lifetime, scene changes and retries. Still check lantern movement, chest colour keys, time gates and actual room transitions in gameplay.
+
+### Particle and emissive research
+
+- Check live particle routing before extending Remix. In `JPAResource.cpp`, batched mode 3 interpolates two per-particle colours by texture RGB. Flames 0x03AF and 0x85BB also multiply a second mask and use indirect UVs. Glows 0x03AE and 0x85BC animate the second red component from 255 to zero. Keep 0x85A7 smoke separate. Aurora's DX9 decode selects one raster RGB channel. Remix takes only COLOR0 and lacks the matching three-input LERP translation. A precise fix must cover both triangles and billboard resolve. Preserve texture 0 for replacements and distinguish any new marker during material reuse.
+- For a solid control, `Obj_l8sw0.arc` material `cc_LB_v` multiplies HIKARI by K0. `d_a_obj_swLight.cpp` animates K0 and registers a dark mist influence. Apply activation once and leave `cc_LBSW_dodai_v` alone. Verify the signal before assigning any physical light.
+- Compare emission and the single SDK sphere independently and together at fixed exposure with bloom off. Check adjacent stone, smoke, reflections, replacement overrides and frame time. Indirect particle visibility is global and the lighting cache can sample emission independently.
+
+### Orbit and sky
 
 **Missing orbit data.** `setSunpos` skips its normal writes when the camera is missing or the stage is `F_SP200` (Dusklight 1674, TP 1643). Preserve a valid actor override separately. The reference Celestial Orbit mod hooks this function and cannot establish the final disc position on its own.
 

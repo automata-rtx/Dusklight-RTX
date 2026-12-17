@@ -35,7 +35,7 @@ At noon in `F_SP121,0,0,0`, ordinary alpha blending produced dark borders. Terra
 | --- | --- |
 | 0, 0 | Sweep across the foreground transition and distant slope. Keep the 2316-vertex overlay `e4483b0afc9f8858` separate from the opaque base. |
 | 6, 3 | Check the left bank, dirt tracks and brick path. Look for `TuchiMichi`, `RengaMichi`, `Kusa` and `mizusoko` in the J3D labels. Keep the tree shadows cast by Remix. |
-| 10, 7 | Check both paths and the bank behind the central rock. Texture `6865da1ee4ab0232` from room 0 also covers the 525-vertex `Jari_A` mesh `e13ca63411fa424e`. Tagging it as a decal made the patch by the water change abruptly on turns. Leave that mesh untagged. |
+| 10, 7 | Check both paths and the channel behind the rock. Texture `6865da1ee4ab0232` from room 0 also covers the 525-reference `Jari_A` mesh `e13ca63411fa424e`. The [controlled comparison](TerrainSurvey.md#verification) showed cleaner stone edges with the tag. The earlier turn-related issue remains unconfirmed. The starter still excludes this mesh. |
 
 For another region, match original `hashInfo.meshHash` in the visible set against the J3D shape and the captured draw. Look for source alpha over inverse source alpha, depth testing without depth writes and varying vertex alpha. These are clues only. Confirm a backing surface and compare both directions of camera travel before adding a hash. In the tested runtime the selected instance mask changed from 4 to 10. Recheck after hash rule changes or repacking.
 

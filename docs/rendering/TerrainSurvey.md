@@ -1,6 +1,6 @@
 # Terrain overlay survey
 
-**Automatic selection covers roads, paving and reviewed edge materials in Faron Woods and Lake Hylia.** Keep [mesh overrides](DrawHandling.md#hyrule-field-roads) for ambiguous surfaces. The offline survey measures candidates. Actual classification depends on submitted draws.
+**Start offline review with `nearby.csv`.** Automatic selection covers roads, paving and reviewed edges in Faron Woods, Lake Hylia and the Fishing Hole. Keep [mesh overrides](DrawHandling.md#hyrule-field-roads) for ambiguous surfaces. The survey does not change submitted draws.
 
 ## Evidence
 
@@ -15,27 +15,36 @@ GZ2E01 revision 0 contained 384 archives in 79 stage directories. 78 contained m
 
 Search case-insensitively for `Michi`, `Miti`, `Road`, `Ishidatami` and `Isidatami` with optional trailing digits and a token boundary. Six further road-like names with the suffix write depth and have blending off. The 45 candidates also have textures, back-face culling, LEQUAL depth and an always-pass alpha comparison. Seven lack the `MA00` prefix. Keep the original spelling and ordering prefix in diagnostics.
 
-43 of 45 road candidates had nearby opaque geometry below at least 90% of their sampled area. Check the two lowest first, `F_SP121` rooms 4 and 15 (84.76% and 87.22%). Close backing alone would also select 81 other shapes at that threshold, including window shadows. In the variable-alpha group 0 of 16 `Jari` shapes and 14 of 61 `Kusa`/`siba`/`grass` shapes reached 90%. Steep rock transitions can legitimately score low.
+At 90% area coverage within 10 model units, the two-sided survey retained every previous candidate and added 186. These counts measure proximity. A window shadow in `D_MN06` room 2 scores 100%. The tagged 214-reference gravel in `F_SP121` room 0 scores only 0.92%. Preserve independent checks for effect type and draw order.
+
+| Group | Downward only | Two-sided |
+| --- | ---: | ---: |
+| All 564 variable-alpha shapes | 124 | 310 |
+| 45 road candidates | 43 | 43 |
+| 61 names containing Kusa, siba or grass | 14 | 50 |
+| 16 names containing Jari | 0 | 7 |
+
+Check the two lowest roads in `F_SP121` rooms 4 and 15 (84.76% and 87.22%).
 
 ## Hyrule Field controls
 
 Earlier captured draw counts, culling, blend, depth and alpha ranges matched the archived shapes below. Counts are vertex references in `model.bmd`, useful for this comparison only. The [starter](../../config/rtx.conf) selects five road candidates and six other meshes. The offline pass did not launch the game.
 
-| Room | Road candidates already tagged | Other tagged shapes | Negative control |
+| Room | Road candidates already tagged | Other tagged shapes | Comparison |
 | --- | --- | --- | --- |
 | 0 | ZIshidatami 647 | Jari 214 and 2316, IwaKusa 2063 | Opaque ground sharing the texture |
 | 6 | TuchiMichi 128 and 216, RengaMichi 91 | Kusa 290, mizusoko 627 | Keep KiKage suppressed |
-| 10 | RengaMichi 135 | Kusa 188 | Jari 525 must stay untagged |
+| 10 | RengaMichi 135 | Kusa 188 | Jari 525 remains an opt-in test |
 
 - Room 6 `dd_MA00_TuchiMichi_A_v_x` uses alpha 229–255. Requiring a transparent endpoint would lose it.
-- Room 0 material 24 and room 10 material 16 are both `dd_MA00_Jari_A_v_x` with `I_tuchi128`, `I_kumo`, three TEV stages, identical blend and depth state, and five alpha values spanning 0–255. The first is tagged. Tagging the second disturbed a patch near water. The prominent 2316-reference overlay in room 0 is **another** material, `ii_MA00_Jari_A_v_x`. Preserve that prefix and test the cases independently.
+- Room 0 material 24 and room 10 material 16 are both `dd_MA00_Jari_A_v_x` with `I_tuchi128`, `I_kumo`, three TEV stages, identical blend and depth state, and five alpha values spanning 0–255. The first is tagged. The prominent 2316-reference overlay in room 0 is **another** material, `ii_MA00_Jari_A_v_x`. Preserve that prefix and test the cases independently.
 - Room 6 `dd_MA00_mizusoko_v_x` is a bottom layer. Keep [traced water](Water.md) and its controls independent. Avoid inferring a surface role from the word `water` or `mizu` alone.
 
 ## Faron Woods and Lake Hylia
 
 The first road rule missed all Lake Hylia blends and all but one Faron Woods candidate. In `F_SP108` the transition names use `MA04_Kiwa` followed by terms such as Tuti, Kusa, Kabe and Rock. In `F_SP115` room 0 look for `dd_MA00_seal_v_x` and `ee_MA00_kusa_v_x`. Room 1 adds `dd_iz_koke_v_x` and `aa_box_yuka02_v_x`. Keep the bird pattern, doors, mist, water and distant mountain cards separate.
 
-For these two stages we checked steep surfaces offline too. For each triangle use its largest absolute normal component as the projection axis. At the same three interior samples used below, check for an opaque triangle within 10 units **in either direction** on that axis. Weight by 3D area. The 30 additional shapes had at least 90% nearby coverage. Faron's `gg_MA04_KiwaKusaA_v_x` scored 98.4% in room 0 and 0% in room 1. The room rules preserve this difference. Proximity cannot establish draw order or safe decal behaviour. The excluded Field room 10 gravel scored 99.7% by this measure.
+The 30 additional shapes had at least 90% nearby coverage. Faron's `gg_MA04_KiwaKusaA_v_x` scored 98.4% in room 0 and 0% in room 1. The room rules preserve this difference.
 
 ## Automatic classification
 
@@ -46,7 +55,11 @@ For these two stages we checked steep surfaces offline too. For each triangle us
 
 ## Verification
 
-An offline check fed the compiled name and draw filters all 6,038 survey rows using stored state and synthetic vertices with the recorded alpha extrema. Of 81 name matches, 75 passed (45 roads, 26 further Faron shapes and four lake shapes). All 12 Field controls agreed, including the room 10 gravel exclusion.
+**Field channel.** At `F_SP121,10,7,0`, noon, GT7, DLAA, 1280×720, 53° vertical FOV, change only the presence of `0xe13ca63411fa424e` in `rtx.decalGeometries`. Use eye (−47500, −2500, −37000) looking at (−45750, −3800, −42200). The same mesh changed category 0 → 4096 and instance mask 4 → 10. The dark band on the curved masonry behind the rock largely cleared. A second view below water at (−45500, −3440, −40100) looking at (−45500, −3860, −43800) showed brighter stonework too. A ±0.43 radian yaw sweep over 120 frames from the first view did not establish a tag-specific pop. The earlier report of a bad blend remains unconfirmed. Recheck during player movement before generalising. Nearby coverage was 99.73%, with 70.91% of total area nearest brickwork and 2.73% nearest the water bottom.
+
+An offline check fed the compiled name and draw filters all 6,038 survey rows using stored state and synthetic vertices with the recorded alpha extrema. Of 82 name matches, 76 passed (45 roads, 26 further Faron shapes, four lake shapes and one Fishing Hole shape). All 12 Field controls agreed, including the room 10 gravel exclusion.
+
+**Fishing Hole dock.** In `F_SP127,0,0,0` at noon, inspect the grass meeting the planks at the starting camera. With GT7, the dark strip persisted when marking only `ee_MA00_Kusa02_v_x` (1,367 references). Marking only `ff_MA00_Kusa_v_x` (room 0, `model.bmd` shape 29, 1,359 references) removed it and preserved the plank texture. The rebuilt rule selected that draw with the existing state checks. Only 42.87% of the shape's total area passed the horizontal 10-unit backing test. The test excludes steep triangles, so a low score alone cannot reject a candidate. Other views of that shape remain unverified.
 
 **Live comparison.** In an instrumented DX9 build with Remix, toggle only Aurora's automatic overlay marker. Keep the 11 fallback hashes enabled. Both tests used room 0, noon, a fixed 53° vertical field of view and 1280×720 captures. The following mesh hashes stayed stable as the category changed from 0 to 4096 (static decal).
 
@@ -69,8 +82,10 @@ From the umbrella checkout, use 64-bit Python 3.10+ and the matching Dusklight b
 python scripts/survey_terrain.py $image $nodDll local/terrain
 ```
 
-The [scanner](../../scripts/survey_terrain.py) reads the disc without extracting assets. `materials.csv` lists every shape. `roads.csv` selects `road_review=1`. Stage, archive, RARC entry and shape index identify a row. Identical member names can occur in different directories.
+The [scanner](../../scripts/survey_terrain.py) reads the disc without extracting assets. `materials.csv` lists every shape. `nearby.csv` selects `nearby_review=1` (at least 90% coverage before rounding). `roads.csv` independently selects `road_review=1`. Stage, archive, RARC entry and shape index identify a row. Identical member names can occur in different directories.
 
 The scanner follows INF1 material assignments, MAT3 and SHP1 remaps, TEX1 slots and actual indexed VTX1 references. See Dusklight's `J3DModelLoader.h`, `J3DMaterialFactory.cpp` and `J3DShapeFactory.cpp`. Stored state can change during play. Texture names are bound slots and vertex alpha is an input to TEV.
 
-`backed_10_pct` estimates the share of total nondegenerate area within 10 model units above depth-writing opaque triangles in the same model. It samples three interior points per triangle, weighted by area, on slopes up to 60° from horizontal in local XZ. Blanks mean unmeasured. Other bins use 1, 50 and 200 units. The test misses vertical surfaces and other models, ignores runtime transforms and visibility, and cannot prove the visual result. Distances and the 90% comparison are survey choices.
+`nearby_10_pct` uses the largest absolute component of each triangle's normal as the projection axis. Sample three interior points per triangle, weighted by 3D area. Count the nearest opaque, depth-writing triangle within 10 units in either direction in the same model. `nearest_10_by_material_pct` reports each nearest material's share of total area. At the Fishing Hole, shape 29 scores 94.48% but only 12.69% is nearest the dock planks. At X −884.6 and Z 5700, 5800 and 5900 the grass sits at Y 37 and the planks at Y 35.
+
+The older `backed_10_pct` measures only downward on slopes up to 60° from horizontal while including all nondegenerate area in the denominator. Other downward bins use 1, 50 and 200 units. Blanks mean unmeasured. Neither method accounts for other models, runtime transforms or visibility.

@@ -43,6 +43,31 @@ The seven changing signatures have distinct causes. In Ordon at frame 210 we saw
 
 The per-plant experiment turned three buckets into about 400 draws. With palette splitting and batching restored we measured 443–444 converted draws at frame 210, down from 841 with individual plants. These are submission counts. Measure frame time separately on the ordinary DLL.
 
+## Planar wall normals
+
+**F1 → Remix → Debug → Correct Architectural Normals** defaults on for DX9. Quit and relaunch to change the active setting. For a one-run control use `--cvar remix.architecturalNormals=false`. The saved preference and the active launch value can differ.
+
+The [Kakariko torch](Effects.md#actor-lights) lights an exactly flat wall in `R_SP109/R02_00.arc`, `model.bmd`, shape 11 (`aa_house_wall_v`). The VTX1 normals at the doorway match the DX9 inputs. At (-1600,950,-1800), the interpolated normal's dot product with the direction to the light centre is −0.167. The plane gives +0.161. These are calculated values before Remix bends the normal for the view. See `surface_interaction.slangh` and the nonpositive dot-product rejection in `RtxdiApplicationBridge.slangh`. Removing flame sprites left the narrow spread intact. Correcting the wall widened it at fixed light power and exposure.
+
+**Offline scope check.** GZ2E01 revision 0, using the [terrain survey's](TerrainSurvey.md) room archive reader. Of 746 models, 559 supplied normals. The exploratory scan considered 3,939 shapes with normal data, blending off, back culling, depth test and writes on, and alpha comparison `7/0/1/7/0`. Counts include repeated assets and measure candidates, not correctness.
+
+| Cumulative screen | Patches |
+| --- | ---: |
+| Connected vertical constant-X or constant-Z plane with broad support, tilted normals and perpendicular joins | 145 |
+| No original primitive vertex also used outside the patch | 110 |
+| At least 95% of perimeter runs horizontally or vertically | 68 |
+| Material name contains `wall` or `kabe` case-insensitively | 37 |
+
+The first screen required ≥3 triangles, ≥250 units each way, ≥90,000 square units, ≥55% rectangle coverage and ≥2 distinct points tilted over 25°. Match whole edges by exact XYZ within the shape, even across UV or index seams. Require roughly right-angle neighbours (absolute face dot <0.1) along both horizontal and vertical boundaries, with matching source normals across at least two boundary points. Reject other observed bends and non-manifold edges. A disconnected or unseen neighbour provides no evidence. These thresholds are provisional. The 68 include `IwaYama` and `tree` labels. Even the final 37 across nine shapes and five stages require review. The torch plane spans **10 triangles across four strips** inside a 326-triangle shape. The same room's `aa_tree_v` has 1,105 nearly flat edge joins and 1,763 joins between 1° and 50°. Keep it as a rounded control.
+
+**Implementation.** Dusklight marks rigid room wall packets at `daBg_c::createHeap`. Both paths through `drawTaggedShape` send a FIFO bracket for one matrix group. Aurora's `record_d3d9` collects the original draws until the bracket closes. Skip incomplete groups, billboards, PN selectors, NBT, missing normals, water and overlays. The [detector](../../projects/dusklight/extern/aurora/lib/gx/planar_normals.hpp) uses model space and orients the plane to the source hemisphere. [WallNormals](../../projects/dusklight/extern/aurora/lib/gx/wall_normals.hpp) changes only copied DX9 normals after texture coordinate generation. It caches sparse edits and misses by original positions, normals and indices, bounded to 256 entries and 262,144 edits. Groups over 65,536 vertices retain the original normals.
+
+**Checks.** The compiled detector changed 311 submitted vertex normals across nine of 605 eligible source shapes in the offline scan. Kakariko accounted for 18 at Z = −1800 and 28 at Z = −300. These are vertex references, including duplicates. Only Kakariko was verified live. Run `d3d9_planar_normals_tests` for seam, curvature, index sharing, cache and attribute controls.
+
+For a [cold-start comparison](../testing/Acceptance.md#identity-regression), use `R_SP109,2,1,0` and the torch camera in [Actor lights](Effects.md#actor-lights). The wider light reached the left wall. All 36 rigid perspective draws kept positions, indices and UVs. For a rounded control look from (−860,198,−1060) toward (−400,195,−1750). All 89 rigid draws retained those attributes and only shape 11 changed normals. The woodwork (`aa_tree_v`, 3,762 vertices) kept its normals. Remix reported the same geometry and replacement hashes in both settings for the wall and woodwork. Of 119 and 122 stable mesh signatures respectively, zero changed across launches. Exclude animated and ambiguous signatures from this comparison.
+
+Remix excludes normals from `FullGeometryHash` and can reuse vertex data on `kUpdateInstance` (`rtx_hashing.h`, `rtx_scene_manager.cpp`). Correct from first submission across all instances sharing geometry. Avoid camera-dependent selection and live toggles without invalidation. Compare cold starts with debug views 14, 24, 15 and 16 (triangle, interpolated, geometry and shading normals). Verify unchanged replacement keys, UVs, neighbouring faces and curved controls. `rtx.smoothNormalsTextures` accumulates across coincident positions by texture selection and lacks a crease test.
+
 ## Skinning and faces
 
 See [Link's model and replacement boundaries](Link.md) for the verified hand variants, outfit sharing, eye geometry and first replacement test.

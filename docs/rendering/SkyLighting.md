@@ -6,6 +6,8 @@
 
 ## Ownership in Remix
 
+The [Dusklight profile](../../config/rtx.conf) selects GT7 for local tone mapping (`rtx.localtonemap.tonemapOperator = 3`). The general runtime keeps its own defaults. Leave exposure and grading adjustable. The older measurements below predate the switch. For sky comparisons lock exposure and keep the operator, shadow and highlight levels fixed. Check the visible gradient, reflected sky and shaded ground separately.
+
 In [Sky Tuning](https://github.com/automata-rtx/dxvk-remix/blob/c3073527bbf630339a3fa60bd86d749cbd54ef25/documentation/GeneralRemix.md#sky-tuning), **Sky Brightness** (`rtx.skyBrightness`) sets the visible sky and the base for lighting. **Sky Lighting Multiplier** (`rtx.sky.lightingMultiplier`) scales this base for lighting and reflections together. Both default to 1. Search under `src/dxvk`.
 
 | Path | Consumer |

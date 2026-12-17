@@ -31,6 +31,8 @@ The ordinary factory also defaults `WithRemixAPI` to false. At this pin the flag
 
 **Fallback interaction.** `LightManager::prepareSceneData` counts externally tracked lights when deciding whether to supply the default distant light. The starter disables that fallback for [sun and moon](../rendering/CelestialLighting.md#sunlight-and-moonlight-in-remix). Both use legacy light translation, so the existing global intensity control works without a runtime extension. Keep the sphere test's exposure and readback overrides out of the starter config.
 
+The ordinary build uses the same retained sphere API for [actor lights](../rendering/Effects.md#actor-lights). Run `d3d9_local_lights_tests` for snapshot reconciliation and failure handling. Use the Kakariko comparison in the actor guide to check actual illumination.
+
 ## Device lifetime
 
 Aurora releases cached children, detaches both COM wrappers and calls SDK shutdown once after successful registration. On failure to register, Aurora retains ordinary COM teardown. A standalone device probe passed two resizes and double shutdown on native, registered and simulated registration-failure paths. Both game deployments exited normally. Explicitly unloading Remix hung in isolated device tests even without registration, so Aurora holds one Remix module reference until process exit. System D3D9 still unloads. Runtime objects reported alive at exit also appeared in the failed-registration control. Investigate separately before supporting live unload or reconnect.

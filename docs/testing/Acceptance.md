@@ -4,6 +4,8 @@
 
 Compare the original renderer, native DX9, DX9 with general Remix and, when present, DX9 with the game extension. Use the same save, camera path, clock, weather, resolution and settings. Match composition, intent, alpha and motion while allowing lighting to change. Disable replacement packs and mods for the baseline.
 
+For visual comparison captures, DLAA is permitted for clarity. Keep it identical across the pair. Prefer an isolated profile, preserve its previous settings and restore them after the run even on failure. With the pinned runtime, use DLSS Custom (`rtx.dlssPreset = 2`), DLSS upscaling (`rtx.upscalerType = 1`) and FullResolution (`rtx.qualityDLSS = 5`). Verify the effective settings in the runtime log. The list of available DLSS presets alone does not confirm the active mode. Keep performance comparisons at the requested gameplay settings.
+
 | Test | Evidence required to pass |
 | --- | --- |
 | Repeated scenery in Ordon and Hyrule Field | Compare stationary, moving camera, culling, room return and two cold launches. Zero unexplained changes per expected mesh variant and zero unintended aliases. Compare captured keys with live lookup. |
@@ -74,6 +76,8 @@ Measured gain was 3.984× at 1280×720 and 4.013× with a reset to 1152×648. Re
 **Negative control.** Changing only `rtx.fallbackLightMode` back to 1 must invalidate the dark-baseline test. The distant light returned after removal. Left and right readings went from 0.2457 and 0.3046 before the test to 0.2441 and 0.3039 afterward. The apparent gain with this changing background is meaningless.
 
 ## Identity regression
+
+For [architectural normals](../rendering/Identity.md#planar-wall-normals), compare separate launches of Kakariko `R_SP109,2,1,0` with `--cvar remix.architecturalNormals=false` and `--cvar remix.architecturalNormals=true`. Keep the torch camera and exposure fixed, then repeat with the rounded woodwork in view. Expect wider light on the flat wall and unchanged mesh and replacement keys in both views. Check the woodwork normals separately with debug view 24. Matching hashes alone cannot detect lost smoothing.
 
 Use [check_identity.py](../../scripts/check_identity.py) with 64-bit Python 3.10+ and a separate local test deployment. In its `rtx.conf`, retain the [project settings](../../config/rtx.conf) and add `rtx.visibleSetDump.maxInstances = 0`. The normal 512-entry cap truncates Ordon. Set `$env:RTX_VISIBLE_SET_DUMP_ENABLE = '1'` in the shell launching the game. Use a repeatable stage and no replacements. The ordinary general runtime supports these snapshots.
 

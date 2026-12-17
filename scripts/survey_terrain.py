@@ -289,60 +289,90 @@ def model(data):
     return result
 
 
-def measure(shapes):
-    """Estimate support in local XZ. Distances are survey bins, not renderer rules."""
-    candidates = [(r, f) for r, f in shapes if r["overlay_state"] and r["alpha_levels"] > 1]
-    if not candidates:
-        return
-    bases = [tri for row, faces in shapes if row["depth"] and row["write"] and
-             not row["blend"] and row["alpha_test"] == "7/0/1/7/0" for tri in faces]
-    span = max((abs(v[i]) for tri in bases for v in tri for i in (0, 2)), default=1)
+def projection(bases, axis):
+    """Index opaque triangles in the plane perpendicular to the sample ray."""
+    i, j = ((1, 2), (0, 2), (0, 1))[axis]
+    span = max((abs(v[k]) for _, tri in bases for v in tri for k in (i, j)), default=1)
     cell = max(1, span / 32)
     grid = collections.defaultdict(list)
-    for (x, y, z), (x1, y1, z1), (x2, y2, z2) in bases:
+    for name, tri in bases:
+        (x, y, z), (x1, y1, z1), (x2, y2, z2) = ((p[i], p[axis], p[j]) for p in tri)
         ax, az, bx, bz = x1-x, z1-z, x2-x, z2-z
         det = ax*bz-az*bx
         if abs(det) < 1e-8:
             continue
-        plane = x, y, z, bz/det, -bx/det, -az/det, ax/det, y1-y, y2-y
-        for i in range(math.floor(min(x,x1,x2)/cell), math.floor(max(x,x1,x2)/cell)+1):
-            for j in range(math.floor(min(z,z1,z2)/cell), math.floor(max(z,z1,z2)/cell)+1):
-                grid[i,j].append(plane)
+        plane = x, y, z, bz/det, -bx/det, -az/det, ax/det, y1-y, y2-y, name
+        for gx in range(math.floor(min(x,x1,x2)/cell), math.floor(max(x,x1,x2)/cell)+1):
+            for gz in range(math.floor(min(z,z1,z2)/cell), math.floor(max(z,z1,z2)/cell)+1):
+                grid[gx,gz].append(plane)
 
-    def gap(px, py, pz):
-        nearest = math.inf
-        for x,y,z,a,b,c,d,h,k in grid.get((math.floor(px/cell), math.floor(pz/cell)), ()):
+    def gap(point):
+        px, py, pz = point[i], point[axis], point[j]
+        nearest = below = math.inf
+        receiver = None
+        for x,y,z,a,b,c,d,h,k,name in grid.get((math.floor(px/cell), math.floor(pz/cell)), ()):
             dx, dz = px-x, pz-z
             u = a*dx+b*dz
             if -1e-6 <= u <= 1.000001:
                 v = c*dx+d*dz
                 if v >= -1e-6 and u+v <= 1.000001:
                     dy = py-(y+u*h+v*k)
+                    if abs(dy) < nearest:
+                        nearest, receiver = abs(dy), name
                     if dy >= -0.01:
-                        nearest = min(nearest, max(dy, 0))
-        return nearest
+                        below = min(below, max(dy, 0))
+        return nearest, receiver, below
+
+    return gap
+
+
+def measure(shapes):
+    """Rank by two-sided proximity. Keep the original downward test for comparison."""
+    candidates = [(r, f) for r, f in shapes if r["overlay_state"] and r["alpha_levels"] > 1]
+    if not candidates:
+        return
+    bases = [(row["name"], tri) for row, faces in shapes if row["depth"] and row["write"] and
+             not row["blend"] and row["alpha_test"] == "7/0/1/7/0" for tri in faces]
+    probes = {}
 
     for row, faces in candidates:
         total, flat = 0., 0.
-        samples = []
+        downward, receivers = [], collections.Counter()
         for tri in faces:
             (x,y,z), (x1,y1,z1), (x2,y2,z2) = tri
             ax, ay, az = x1-x, y1-y, z1-z
             bx, by, bz = x2-x, y2-y, z2-z
-            projected = abs(ax*bz-az*bx)
-            area = math.hypot(ay*bz-az*by, projected, ax*by-ay*bx)
+            normal = (abs(ay*bz-az*by), abs(ax*bz-az*bx), abs(ax*by-ay*bx))
+            area = math.hypot(*normal)
             if area < 1e-8:
                 continue
             total += area
-            if projected < area*0.5:
-                continue
-            flat += area
+            axis = normal.index(max(normal))
+            horizontal = normal[1] >= area*0.5
+            if horizontal:
+                flat += area
+            if axis not in probes:
+                probes[axis] = projection(bases, axis)
+            if horizontal and 1 not in probes:
+                probes[1] = projection(bases, 1)
             # Three interior points per triangle, weighted by triangle area.
             for u, v in ((1/6,1/6), (2/3,1/6), (1/6,2/3)):
-                samples.append((gap(x+u*ax+v*bx, y+u*ay+v*by, z+u*az+v*bz), area/3))
+                point = x+u*ax+v*bx, y+u*ay+v*by, z+u*az+v*bz
+                distance, receiver, below = probes[axis](point)
+                if distance <= 10:
+                    receivers[receiver] += area/3
+                if horizontal:
+                    if axis != 1:
+                        below = probes[1](point)[2]
+                    downward.append((below, area/3))
+        nearby = sum(receivers.values())
+        row["nearby_10_pct"] = round(100*nearby/total, 2) if total else ""
+        row["nearest_10_by_material_pct"] = " | ".join(
+            f"{name}={100*weight/total:.2f}" for name, weight in receivers.most_common())
+        row["nearby_review"] = int(total > 0 and nearby >= 0.9*total)
         row["slope_le60_pct"] = round(100*flat/total, 2) if total else ""
         for lim in (1, 10, 50, 200):
-            backed = sum(w for h,w in samples if h <= lim)
+            backed = sum(w for h,w in downward if h <= lim)
             row[f"backed_{lim}_pct"] = round(100*backed/total, 2) if total else ""
 
 
@@ -397,6 +427,7 @@ def main():
     fields = list(dict.fromkeys(k for row in rows for k in row))
     for report, subset in (
         ("materials", rows),
+        ("nearby", [r for r in rows if r.get("nearby_review")]),
         ("roads", [r for r in rows if r["road_review"]]),
     ):
         with (args.output / f"{report}.csv").open("w", newline="", encoding="utf-8-sig") as f:
