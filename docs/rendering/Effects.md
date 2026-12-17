@@ -71,10 +71,46 @@ Power is a tuning scale. SDK radiance per channel is `power × actor strength ×
 
 **Verified in Remix.** Kakariko `R_SP109,2,1,0` had three lights. Compare with the snapshot suppressed at fixed exposure from eye (-1540,840,-1280) toward (-1200,880,-1860). Check spill on both stone walls and the floor. The SDK stopped receiving changes once the fade finished. `D_SB01` room 1 had four steady lights. In an isolated `D_MN10` room 1 run, driving only the two animated candles' switch inputs gave 80–100% pulses, a fade and both removals. The [mock tests](../../projects/dusklight/extern/aurora/tests/d3d9_local_lights_test.cpp) cover handle lifetime, scene changes and retries. Still check lantern movement, chest colour keys, time gates and actual room transitions in gameplay.
 
+### Solid emitters
+
+Use the existing texture on the legacy opaque material. Dusklight picks the shape by model and material, Aurora checks live GX state, and Remix applies the [optional marker](../integration/Runtime.md#hybrid-device-path) after replacement lookup. This path uses no helper lights or texture hash lists. Gains below are starting points in the current runtime. They do not reproduce the original TEV output scale.
+
+| Family | Emission input | Gain | Important exclusions |
+|---|---|---|---|
+| Goron Mines and cave lava | Intensity mask × live C1 | 1.8 | Seven depth-writing bases on GZ2E01 rev 0. Skip the additive layer, sides, rock and no-depth-write variant. Indirect distortion and low red endpoint are approximated away. |
+| Snowpeak windows | Unlit vertex RGB × texture | 6 | Four vertical backings. Exclude grilles, lit walls and sloping white shells. |
+| Temple of Time, Darknut Arena | Unlit vertex RGB × texture | 12 | Arch and overhead skylight share one backing. Keep the grille separate. |
+| Shadow enemy markings | C2 × texture, alpha ≥ 128 | 0.4 | Keep the game's cutout, pulsing colour and original mesh. No blended markings. |
+| Beamos eyes | C2 × texture | 1 | Both eye recipes. Keep the chassis dark even when it shares the atlas. Ignore hidden shapes. |
+| Dodongo and ignited Bombling eyes | C2 × texture | 0.25 | Bombling switches to eye02 on ignition. Leave eye01 alone. |
+| Heart Piece and Container cores | C1 × texture | 0.45 | Skip frames and glass. Both field and presentation models match. |
+| Larger Sol asset | K1 × texture | 1 | Recognized on disc. No confirmed live spawn. |
+
+Two-colour ramps use their bright endpoint for the marked texture factor. Keep zero modulation when a pulse reaches black. Do not reuse the previous lit material. The matched Snowpeak, Temple, lava, Beamos and Shadow Beast draws were checked in game. Heart and smaller enemy eye cases were checked against assets and synthetic draws only.
+
+Tune architectural emitters against the surfaces they light at fixed exposure. The Darknut Arena relies heavily on the arch and skylight. Check floor detail, the silhouette against the floor and the shadowed alcoves with Dusklight bloom on. Use `D_MN06B,51,0,-1` from (800,235,1520) toward (0,80,-880) at floor level or (-480,480,1120) toward (0,515,-1450) for the arch. Gain 32 washed out the floor, while 8 left the Darknut almost silhouetted. At 12 the central floor stayed bright and the alcoves remained shadowed. Leave small gameplay emitters at their own gains.
+
+Repeat with the camera settings below. Use `D_MN04,3,0,-1` from (-175,-575,5890) toward (-1240,-1490,4780) for lava and `D_MN11,13,0,-1` from (2200,320,-7180) toward (2200,350,-7950) for Snowpeak. Check the grille and wall separately. With bloom off, increasing lava gain from 0.18 to 1.8 raised mean display RGB on the left rock face from 53/24/14 to 95/42/22. Snowpeak gain 0.32 to 6 raised the central wall from 24/24/20 to 45/43/35. These measurements use display RGB at fixed exposure. In `D_MN06,7,0,-1` the eye pulses through black. Room 2 begins with the eye hidden even if the beam is visible.
+
+#### Palace solid emitters
+
+Only the opaque cores emit. Dusklight checks the exact two-material model, then Aurora checks a single unblended, depth-writing texture × KONST stage. Both textures are named HIKARI. Never classify them by texture name alone.
+
+| Core | Companion left unchanged | Live input |
+|---|---|---|
+| Palace light switch `cc_LB_v` | `cc_LBSW_dodai_v` pedestal | `d_a_obj_swLight.cpp` K0 fades with charge. Black disables emission. |
+| Carryable Sol `aa_hikari` | `cc_ball` shell | `d_a_obj_carry.cpp` K1 supplies the current colour, e.g. RGB 140/210/255 in room 0. |
+
+Use [the optional material marker](../integration/Runtime.md#hybrid-device-path) and the original texture with 1× gain for each. Higher gains washed out both centres at the test exposure. Let the surface illuminate nearby geometry without spawning an SDK light. No dependency on realm or room IDs.
+
+For a repeatable check, use an isolated no-save profile, 1280×720 DLAA, GT7 fixed exposure 3, local contrast enabled, shadows 1.25 and both blooms off. Compare with and without the marker at frame 150. Hold the actor state constant. These cameras use a 53° vertical field of view.
+
+* `D_MN08,11,20,-1` from (0,250,100) toward (0,90,800). Hold switch 0xE0 charged and leave its neighbour off. The stone beneath the left globe changed from mean display RGB 21/12/17 to 78/72/49. Check the floor by the inactive switch stays similar. Let the timer expire separately and verify the marker clears at black.
+* `D_MN08,0,1,-1` from (-4700,-460,11900) toward (-4700,-555,11600). Set event 0x2640 in the test profile to place the Sol. The pedestal immediately in front changed from 64/42/62 to 76/78/105. Recheck with game bloom enabled separately. The Palace's gold bloom can obscure the blue core.
+
 ### Particle and emissive research
 
 - Check live particle routing before extending Remix. In `JPAResource.cpp`, batched mode 3 interpolates two per-particle colours by texture RGB. Flames 0x03AF and 0x85BB also multiply a second mask and use indirect UVs. Glows 0x03AE and 0x85BC animate the second red component from 255 to zero. Keep 0x85A7 smoke separate. Aurora's DX9 decode selects one raster RGB channel. Remix takes only COLOR0 and lacks the matching three-input LERP translation. A precise fix must cover both triangles and billboard resolve. Preserve texture 0 for replacements and distinguish any new marker during material reuse.
-- For a solid control, `Obj_l8sw0.arc` material `cc_LB_v` multiplies HIKARI by K0. `d_a_obj_swLight.cpp` animates K0 and registers a dark mist influence. Apply activation once and leave `cc_LBSW_dodai_v` alone. Verify the signal before assigning any physical light.
 - Compare emission and the single SDK sphere independently and together at fixed exposure with bloom off. Check adjacent stone, smoke, reflections, replacement overrides and frame time. Indirect particle visibility is global and the lighting cache can sample emission independently.
 
 ### Orbit and sky
