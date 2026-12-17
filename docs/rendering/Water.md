@@ -33,6 +33,23 @@ In the traced `Nigori` materials the I4 sample *t* controls opacity. With the ob
 
 The pond supplied C1 RGBA (125, 137, 112, 160) and K3 alpha 180 in one sample. Aurora matches the observed chains in `lib/gx/d3d9_decode.cpp`. In `lib/d3d9/device.cpp::set_water` the first stage multiplies raster RGB by C1 RGB and raster alpha by the **complement** of the mask. The second adds C1.a or uses multiply-add for the vertex-weighted variant. The third applies K3.a after saturation. Changing the order or directly multiplying by intensity reverses or flattens the opacity gradient.
 
+### Twilight water
+
+The Twilight lake is a different asset. On GZ2E01 r0, F_SP115 room 0 uses `ACTe` → `@bg001f` for the drained lake and `ACT0` → `@bg0020` for the full lake. Both have MA06 and MA09. Only the latter has the MA03 glint on this model. The engine already selects the mesh. [dKy_murky_set](../../projects/dusklight/src/d/d_kankyo.cpp) supplies the live palette. Twilight at the [reference camera](Twilight.md#phase-1-reference-captures) sent C1 (255, 155, 108, 20), K3 alpha 189 and linear fog (196, 110, 41) over 6,000–60,000. The noon control sent (159, 200, 197, 0), 255 and (186, 193, 192) over −10,000–110,000. These are observations, not lookup keys.
+
+* [J3DPacket](../../projects/dusklight/libs/JSystem/src/J3DGraphBase/J3DPacket.cpp) marks murk in the active dark world. [Aurora](../../projects/dusklight/extern/aurora/lib/gx/command_processor.cpp) checks the decoded two-stage TEV recipe and a positively biased I4 mask with uniform, progressively darker mips. The lake's 32×32 mask contains 255, 204 and 136. The base level alone suggests almost no opacity.
+* The merged draw retains MA09 UVs. [WaterSurface](../../projects/dusklight/extern/aurora/lib/d3d9/water.hpp) approximates MA06 using full vertex alpha and the far mip. At density 25% the calculated 103/255 coverage is scaled to 82/255 to preserve some reflection and account for thinner shores. Below 25% it fades toward clear. This calibration does not recover the original per-pixel LOD or bank gradient. Unrelated masks, ordinary daylight and unmatched shimmer have no display tint.
+* At any time of day the combined draw takes [GX fog](Fog.md) from MA06. The white MA09 multiplier must never supply the atmosphere. The fixed-function stages ignore the display tint carried in `D3DRS_TEXTUREFACTOR`. Remix tags the internal fog mode's high bit on explicit water submissions. The [first-hit shader](../../projects/dxvk-remix/src/dxvk/shaders/rtx/algorithm/geometry_resolver.slangh) accepts a translucent hit only with that marker and composites the tint under the fog using the existing temporal mask. Disabling GX fog also disables this display tint. Reflection rays and medium scattering remain unchanged.
+
+**Lake Hylia retest.** At 1280×720, tick 300, DLAA for Remix, the water patch at (900, 370), 170×26 sampled every other pixel, averaged the following display RGB values. The original test forced K3 alpha to zero only in a local diagnostic build.
+
+| Renderer | Control | With MA06 |
+| --- | --- | --- |
+| Original | (59, 48, 34) with MA06 transparent | (159, 110, 69) |
+| Remix | (22, 24, 19) before water fog, (45, 39, 29) with water fog alone | (149, 106, 66) with fog and calibrated tint |
+
+Full endpoint coverage gave (190, 130, 77). The calibrated result retained the previous cliff and foreground patch averages. The noon control used layer 0, environment 0, Twilight off and celestial lighting on. Its display tint was zero. Atmospheric fog raised the mean of the lower-right lake patch (650, 480, 520×190) from (79, 87, 92) to (89, 97, 101). Check close shorelines, moving views and other stages before extending the tint rule.
+
 ### MA09 — shimmer
 
 The textured variant multiplies the existing scene colour. Two direct samples of the same intensity texture move independently on UV0. Another sample perturbs the lookups. A red-channel comparison chooses K1 or white. The first threshold includes raster colour and a constant. With valid fog data the game sets K1 RGB to `245 − shine × (45,45,35)`, observed as (200, 200, 210). A room part containing MA09 sets its BTK texture animation speed to `0.1 + 0.9 × shine`.
