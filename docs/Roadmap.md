@@ -4,6 +4,8 @@
 
 **Next evidence** — [Sun and moon](rendering/CelestialLighting.md#sunlight-and-moonlight-in-remix) follow the game with the fallback disabled. [Sky controls](rendering/SkyLighting.md#ownership-in-remix) are verified at fixed exposure. Keep the original sky. [Twilight Film](rendering/Effects.md#twilight-film-in-hyrule-field) has a verified exterior fix. Check other story variants and close approaches before expanding the mesh list. Keep scene draws on D3D9. Live targeting, HUD transitions, gameplay and performance checks remain open.
 
+[Twilight](rendering/Twilight.md#live-room-lighting-and-vertex-colour) now uses room lights, camera fill and scoped vertex colour alongside fog and bloom. Check room changes, Senses, the dark ice in Zora's Domain and Palace highlights before further tuning. Authored ambient is deferred.
+
 The [first identity checks](rendering/Identity.md#regression-evidence) cover the title ride, Ordon and one field view. Verify [one hand replacement and one weighted body section](rendering/Link.md#first-replacement-test). Keep vegetation batched. Retain roads, facial animation and HUD ordering in the test set.
 
 | Step | Deliverable and exit condition |
