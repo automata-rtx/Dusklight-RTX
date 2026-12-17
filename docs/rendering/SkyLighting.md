@@ -18,6 +18,27 @@ In [Sky Tuning](https://github.com/automata-rtx/dxvk-remix/blob/c3073527bbf63033
 
 The early experiments below used a temporary split. The shipped code path in general commit `b0cd2645` and integration commit `c3073527` uses the same two constant buffers without a shader change. At fixed noon and global exposure, moving the multiplier from 1 to 4 kept visible sky near 0.156 and moved the sky mirror from 0.055 to 0.201. Master 0.5 with multiplier 2 gave 0.080 and 0.055. Verified both primary modes, config startup and live changes. One late background dip did not reproduce. Compare repeated steady intervals.
 
+## Twilight
+
+The Dusklight branch takes the game's actual [sky layers and palettes](Sky.md) and [active Twilight flag](Twilight.md#establish-a-reference). Use **Sky Tuning** in Remix. There are no stage-specific multipliers. Preserve the original colour of each cloud, haze layer and dome, including the unusual Palace palette. Keep the general controls at 1 when comparing defaults.
+
+| Control | Default | Effect before exposure |
+| --- | ---: | --- |
+| Twilight Sky Brightness (`rtx.dusklight.twilightSkyVisible`) | 0.45 | Visible background × master brightness × 0.45 |
+| Twilight Sky Lighting (`rtx.dusklight.twilightSkyLighting`) | 1 | Sky misses × master brightness × general lighting multiplier × 1, including reflections |
+
+The two Twilight scales are independent. Changing the visible control needs no compensation on the lighting control. Exposure and bloom can still affect the displayed result. [Empty Twilight sky lists](../integration/Runtime.md#hybrid-device-path) suppress both signals, including in the inn. The defaults leave normal-world gains alone. Complete cloud coverage can change outdoor lighting in either world.
+
+**Coverage.** Fixed views in Hyrule Field, Faron Woods, Lake Hylia, Kakariko Village and Zora’s Domain reported an active sky on layer 14 with environment 14. The Palace entrance used environment 0 on layer 14, including reflected clouds. Its lit floor remains too warm and the central glow clips. The inn reported empty sky despite a valid palette. Normal daytime Field retained its sky with both Twilight gains at zero. These were separate launches. Verify transitions and moving cameras separately.
+
+### Reproducing the comparison
+
+Use the [Twilight cameras and synthetic story state](Twilight.md#establish-a-reference). Confirm active Twilight, the resolved environment layer and camera before sampling. Remix used 1280×720 DLAA, fixed GT7 exposure 3, local contrast on, shadows 1.25, GX fog and bloom size held at 62. D3D12 used its animated bloom. These are comparison conditions. Keep player settings intact.
+
+* Look up from the Field camera to (13950, 2120, 18100) at tick 300. The dark opening at x640 y100, 95×54, measured 121 in D3D12. Visible gains 0.40, 0.45, 0.50 and 0.65 gave about 105, 118, 129 and 163. These are weighted **display byte** means. The brightest horizon still clips. Check the dark mountain silhouettes separately.
+* Return to the normal Field camera. At x796 y471, 125×47, full clouds raised the ground from 93 to 120. In the lake view the same region rose from 57 to 74. Lowering lighting to 0.72 brought the lake to 61 but also darkened Kakariko. Preserve shadow detail and reflection headroom while the materials lack authored PBR properties. The village skyline and shaded buildings still need investigation.
+* In the upward Field view, individual and batched full clouds had 548 median sky vertices and 89 versus 8 median sky draws at ticks 110–289. Seven sampled display luma means differed by less than one level. Timing the CPU submission alone cannot establish GPU cost.
+
 ## Fixed-view tests
 
 US GameCube, Dusklight `7880118970`, Aurora `26d13ad`, 1280×720, [Field camera and palette](Sky.md#regression-checks). Use the starter config, distant fixed intensity 5, no fallback or light retention, and skip post-injection HUD for sampling. Hold noon, log the actual camera and palette, and vary brightness via `SetConfigVariable` in a disposable profile. Keep the angle, cover and visible sky region matched. The screenshots and the harness are local test outputs.

@@ -10,6 +10,8 @@
 
 ## Hybrid device path
 
+**Twilight sky.** Aurora calls the optional private export `HRESULT WINAPI DusklightTwilightSkyV1(IDirect3DDevice9*, DWORD)` on the registered device before replay. Mode 0 leaves normal gains, 1 applies [Twilight gains](../rendering/SkyLighting.md#twilight), and 2 suppresses stale sky in a Twilight frame without eligible sky colour. The runtime queues the state on the device command stream and expires it by frame ID. An API sky replacement cancels it. The public SDK table stays unchanged. Without the export, the game still supplies the full DX9 clouds.
+
 The optional x64 [water material extension](../rendering/Water.md#one-traced-surface) belongs to the Dusklight integration runtime. The general runtime and system D3D9 use Aurora’s fixed-function passes.
 
 The [live ripple selector](../rendering/Water.md#tuning-in-dusklight) additionally requires SDK registration and `SetConfigVariable`. The SDK writes global options to the Remix user layer. Dusklight applies the saved source at startup and on source changes. An independent change in the Remix overlay is not mirrored back to F1.

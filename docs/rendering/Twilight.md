@@ -1,6 +1,6 @@
 # Twilight in Remix
 
-Start with [current lighting](#live-room-lighting-and-vertex-colour) and [coverage](#room-coverage). Authored ambient is deferred. The Phase 1 reference captures below use the original D3D12 renderer and DX9 with Remix before game bloom integration. The rendering changes proposed later in this guide were disabled or absent during capture. The existing [exterior film fix](Effects.md#twilight-film-in-hyrule-field) covers seeing a boundary from outside.
+Start with [current lighting](#live-room-lighting-and-vertex-colour), [sky and reflections](SkyLighting.md#twilight) and [coverage](#room-coverage). Authored ambient is deferred. The Phase 1 reference captures below use the original D3D12 renderer and DX9 with Remix before game bloom integration. The rendering changes proposed later in this guide were disabled or absent during capture. The existing [exterior film fix](Effects.md#twilight-film-in-hyrule-field) covers seeing a boundary from outside.
 
 ## Establish a reference
 

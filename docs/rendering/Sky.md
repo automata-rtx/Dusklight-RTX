@@ -6,9 +6,10 @@
 
 ## Rendering contract
 
-- In `m_Do_graphic.cpp`, bracket `dComIfGd_drawOpaListSky` and `dComIfGd_drawXluListSky` on DX9. The FIFO consumes `GX_AURORA_SET_SKY` in order, including display lists. Reset before the scene callback. Debug group names and draw indices are unreliable.
+- In `m_Do_graphic.cpp`, bracket `dComIfGd_drawOpaListSky` and `dComIfGd_drawXluListSky` on DX9. The FIFO consumes `GX_AURORA_SET_SKY` in order, including display lists. End the bracket before the scene callback. Carry the resolved Twilight state through the bracket even when both lists are empty. Debug group names and draw indices are unreliable.
 - Aurora `lib/gx/d3d9_decode.cpp` reads the TEV registers at draw time. The dome and outer haze pass C0 through input A. Inner haze multiplies C0 by texture RGB. Haze coverage comes from A0 times raster alpha, independently of texture alpha.
 - The two model cloud materials blend shadow C0 toward K0 using the product of two RGB samples. Opacity is `A0 × saturate(weight × (alpha0 + alpha1))`, where weight is A1 or one. Keep the four wind-driven transforms separate from the vertex streams and texture contents. The moon's disc uses base RGB plus C0 and two masks multiplied by A0. The halo and direct light remain separate.
+- In `d_kankyo_rain.cpp`, `drawVrkumo` supplies all active weather clouds for the Remix colour pass, including those outside the camera frustum. Keep each mirror immediately after its source. Pack the original TEV colour and opacity as vertex RGBA for up to three batches, one per texture. Preserve the camera cull for the sun depth pass and for renderers without a Remix probe. This applies in daylight too. The original dome and haze still follow the game.
 - In Aurora `lib/d3d9/device.cpp`, only sky lists with Remix loaded use reusable dynamic vertex and index buffers. Each slot uses DISCARD, grows on demand and is released on reset and shutdown. Upload failure falls back to UP. Native DX9 retains UP and the game's viewport.
 - For Remix, set the far depth range [1,1] only on marked color draws with depth disabled or read-only LEQUAL. This signals sky in `rtx_types.cpp` before the geometry hash is available. Preserve depth-only tests and actual depth writers. Never apply the rule to arbitrary translucent draws. Keep the starter hash tags as fallback pending broader stage tests.
 
