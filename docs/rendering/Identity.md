@@ -99,6 +99,8 @@ Use a narrow Dusklight hook for information lost before [GX translation](FixedFu
 
 ### Export and reimport
 
+See [Character replacement](CharacterReplacement.md) for the Toolkit's mapping behaviour, runtime lookup, proposed body grouping and proof of playback.
+
 The following are source risks in DXVK-Remix, pending capture tests.
 
 - **Rig fidelity.** `src/lssusd/game_exporter.cpp:94–167,905–924` estimates bind translations from weighted vertex positions and generates `root/jointN` siblings with root-relative poses. The original hierarchy and names are absent from that reconstruction. `usd_mesh_importer.cpp:524–574,617–652` can limit and renormalize influences and packs byte indices. Verify joint order, bind space, attachment offsets and actual replacement playback before deciding whether a rig extension is warranted.

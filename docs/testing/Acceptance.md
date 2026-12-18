@@ -17,6 +17,8 @@ For visual comparison captures, DLAA is permitted for clarity. Keep it identical
 
 ## Hyrule Field motion check
 
+Use the [four-scene benchmark](Performance.md) for repeatable frame pacing, camera sweeps and player movement. Keep manual flicker diagnosis separate.
+
 The first playtest reported roughly 100 FPS in Hyrule Field with Ultra, DLSS Quality, Ray Reconstruction preset F and frame generation off. This is a user observation without a fixed camera route. Use matching settings for comparisons and record frame times on the same route before drawing performance conclusions.
 
 The reported issue is intermittent lighting flicker on foliage and distant mountain cutouts during motion. Its cause remains unconfirmed. Hold still, pan quickly, stop, then move Link and stop again. Track brightness inside the same visible surfaces, with nearby stable ground as a control. Record changes in shadows, instance visibility, mesh hashes and alpha coverage separately. A shimmering silhouette alone does not reproduce the report.
