@@ -6,6 +6,8 @@
 
 [Twilight](rendering/Twilight.md#live-room-lighting-and-vertex-colour) now uses room lights, camera fill and scoped vertex colour alongside fog, bloom and [independent sky gains](rendering/SkyLighting.md#twilight). Verify the dark distant silhouettes in the Field and Kakariko separately from sky brightness. Check room changes, Senses, the dark ice in Zora's Domain and Palace highlights before further tuning. Authored ambient is deferred.
 
+[Compute skinning](testing/Performance.md#compute-skinning-result) raised the measured Bulblin Camp 33–34 s interval from 53.9 to 84.2 and 84.4 FPS at the same palette width. [Live Bulblin replacement](rendering/CharacterReplacement.md#live-body-replacement) works with a loose USD package and independent poses. Native grouped capture, Toolkit round trips and other rigs remain open.
+
 The [first identity checks](rendering/Identity.md#regression-evidence) cover the title ride, Ordon and one field view. Verify [one hand replacement and one weighted body section](rendering/Link.md#first-replacement-test). Keep vegetation batched. Retain roads, facial animation and HUD ordering in the test set.
 
 | Step | Deliverable and exit condition |

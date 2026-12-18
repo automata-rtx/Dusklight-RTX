@@ -120,4 +120,19 @@ python -B scripts/performance/stage_report.py "$cpu/check/camp"
 
 [stage_report.py](../../scripts/performance/stage_report.py) checks that the wall-time breakdown agrees with the recorded PresentEx intervals, then writes stage_summary.csv. Columns from previous_present_ms through overlay_ms partition one main-thread interval. The event bucket includes polling, frame setup and UI. Drain includes end-of-frame preparation up to replay. The draw-group timers are nested within replay, and submit timings are nested within each group. Palette batches can turn one queued draw into multiple calls. A single missing or changed hook should be reviewed against the build pins. The application probe cannot see time inside the asynchronous Remix command thread. The runtime timings above were collected separately.
 
-For future experiments compare batched CPU uploads against the existing compute skinning path under the same workload. Preserve interleaved vertex attributes, stride, offsets, normal packing, resource lifetimes, hashes and motion history. Measure both frame pacing and GPU headroom before choosing a path.
+### Compute skinning result
+
+The [project preset](../../config/rtx.conf) sets `rtx.forceGpuSkinning = True`. This routes the small draws through Remix's existing compute path. The general runtime still defaults to its original heuristic. Toggle only this setting for the comparison, restart, and keep the original eight-matrix palette. These measurements used the same game executable for both GPU trials, with pose logging off. The baseline pools three Camp runs. Frame counts below use the measured intervals, without generated frames.
+
+| Bulblin Camp | Baseline | Compute 1 | Compute 2 |
+| --- | ---: | ---: | ---: |
+| 33–34 s FPS | 53.9 | 84.2 | 84.4 |
+| 33–34 s p95 ms | 22.59 | 14.98 | 14.12 |
+| Intervals over 16.67 ms | 119/160 | 2/83 | 1/84 |
+| Median queued draws | 957 | 954 | 946 |
+| 30–38 s FPS | 70.3 | 85.8 | 88.1 |
+| 30–38 s p95 ms | 19.12 | 14.06 | 13.71 |
+
+GPU utilization in the slow second rose from 70% to 98–99%. Expect less benefit on GPU-limited hardware. A single movement cross-check gave Field 102.3 → 108.3, Faron 80.5 → 82.1 and Lake 89.3 → 88.2 FPS. Lake p95 grew from 13.08 to 13.93 ms. Repeat those scenes before interpreting small changes.
+
+A separate trial with the [ten-matrix option](../rendering/Identity.md) and compute enabled reached 84.8 FPS in the slow second. It used a different executable and the player and camera travelled less over the full movement window. No independent performance benefit established. Leave the option off for existing captures. The capture experiment separately verified ten active slots on nine meshes.

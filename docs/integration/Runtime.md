@@ -10,6 +10,8 @@
 
 ## Hybrid device path
 
+**[Bulblin bodies](../rendering/CharacterReplacement.md#live-body-replacement).** The optional x64 exports are `BOOL WINAPI DusklightBulblinEnabledV1()` and `HRESULT WINAPI DusklightBulblinV1(IDirect3DDevice9*, DWORD actorId, DWORD materialSlot, const float* matrices)`. The availability hint gates pose collection. The registered device copies 26 world-space skin transforms per scope, each a row-major 3×4 float matrix. A null pointer ends the scope. Slots 0–3 retain ordinary draws until the runtime verifies the entire replacement group. The offline pose recorder is independent.
+
 **Twilight sky.** Aurora calls the optional private export `HRESULT WINAPI DusklightTwilightSkyV1(IDirect3DDevice9*, DWORD)` on the registered device before replay. Mode 0 leaves normal gains, 1 applies [Twilight gains](../rendering/SkyLighting.md#twilight), and 2 suppresses stale sky in a Twilight frame without eligible sky colour. The runtime queues the state on the device command stream and expires it by frame ID. An API sky replacement cancels it. The public SDK table stays unchanged. Without the export, the game still supplies the full DX9 clouds.
 
 The optional x64 [water material extension](../rendering/Water.md#one-traced-surface) belongs to the Dusklight integration runtime. The general runtime and system D3D9 use Aurora’s fixed-function passes.

@@ -10,7 +10,7 @@ import struct
 from pathlib import Path
 
 
-def files(image, dll):
+def files(image, dll, *, path_pattern=r"(^|/)res/Stage/"):
     nod = ct.CDLL(str(dll.resolve()))
     handle, uint = ct.c_void_p, ct.c_uint32
     callback = ct.CFUNCTYPE(uint, uint, ct.c_int, ct.c_char_p, uint, handle)
@@ -55,7 +55,7 @@ def files(image, dll):
         check(nod.nod_disc_open_partition(disc, 0, None, ct.byref(part)))
         nod.nod_partition_iterate_fst(part, visit, None)
         for idx, path, size in entries:
-            if not re.search(r"(^|/)res/Stage/", path, re.I):
+            if not re.search(path_pattern, path, re.I):
                 continue
             f = handle()
             check(nod.nod_partition_open_file(part, idx, ct.byref(f)))
