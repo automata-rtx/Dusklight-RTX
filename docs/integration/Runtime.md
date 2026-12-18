@@ -16,7 +16,7 @@ The optional x64 [water material extension](../rendering/Water.md#one-traced-sur
 
 The [live ripple selector](../rendering/Water.md#tuning-in-dusklight) additionally requires SDK registration and `SetConfigVariable`. The SDK writes global options to the Remix user layer. Dusklight applies the saved source at startup and on source changes. An independent change in the Remix overlay is not mirrored back to F1.
 
-The separate [terrain overlay extension](../rendering/TerrainSurvey.md#automatic-classification) requests a static decal on one captured draw. The general runtime supports explicit geometry tags independently.
+The separate [terrain overlay extension](../rendering/TerrainSurvey.md#automatic-classification) requests a static decal on one captured draw. The general runtime supports explicit geometry tags independently. [Opaque ground](../rendering/TerrainSurvey.md#opaque-ground-blends) uses stage state on the existing DX9 draw and requires matching host code and shaders for the second albedo.
 
 Aurora's `lib/d3d9/device.cpp` registers the ordinary Windows x64 device once with SDK 0.7.1. It submits retained lights before D3D9 draws. The umbrella build uses the sibling runtime's SDK header. A standalone build without the header or a system DLL without the export keeps ordinary D3D9. A version, function-table or registration failure leaves conversion available on Remix. Repeat the checks after a runtime merge because `public/include/remix/remix_c.h` describes a narrower registration path.
 

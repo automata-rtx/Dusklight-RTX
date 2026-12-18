@@ -1,6 +1,6 @@
 # Terrain overlay survey
 
-**Start offline review with `nearby.csv`.** Automatic selection covers roads, paving and reviewed edges in Faron Woods, Lake Hylia and the Fishing Hole. Keep [mesh overrides](DrawHandling.md#hyrule-field-roads) for ambiguous surfaces. The survey does not change submitted draws.
+**Start with [ground.csv](#ground-review), then check nearby.csv for other families.** Distinguish translucent overlays from [opaque two-texture blends](#opaque-ground-blends) before selecting a fix. Keep [mesh overrides](DrawHandling.md#hyrule-field-roads) for ambiguous surfaces. The survey does not change submitted draws.
 
 ## Evidence
 
@@ -26,6 +26,49 @@ At 90% area coverage within 10 model units, the two-sided survey retained every 
 
 Check the two lowest roads in `F_SP121` rooms 4 and 15 (84.76% and 87.22%).
 
+## Ground review
+
+The [scanner](../../scripts/survey_terrain.py) writes `ground.csv` with two review priorities. This report has no effect on game draws. It includes existing matches so it remains independent of the live rules.
+
+- Start with a room model, textured variable alpha, the blend and depth state above, back-face culling, LEQUAL and two ALWAYS comparisons joined by AND or OR. Require the suffix, a ground or road term and at least 60% two-sided support. This yields 178 rows.
+- **First** requires at least 80% support, MA00 or MA04, and reuse of the first bound texture name by an opaque depth-writing material in that model. The opaque material can differ from the receiver. This gives 77 rows. Excluding the 79 earlier automatic matches, six additional configured Field meshes and the separate room 10 gravel control leaves **43** across 17 stages, or 35 distinct model digest and shape pairs.
+- **Secondary** includes the other 101 rows. The same exclusions leave 58. Review cliffs and unusual labels separately. The combined list misses nine earlier examples, including six Faron cliff shapes, lake moss and seal, and the 214-reference Field gravel. Keep the existing rules and mesh overrides.
+
+All 820 room-model labels with the suffix were unique within stage and owning room on this disc. The [generator](../../scripts/generate_terrain_overlays.py) checks for collisions in the full materials report. Dusklight reads the resulting 43 additions through `src/dusk/terrain_overlays.inc`. Run `python scripts/generate_terrain_overlays.py <report-dir>/materials.csv --check` from the umbrella root. Omit `--check` to regenerate, then review the changed models and shapes. Retain the live GX checks. The candidate flag already affects eligibility for architectural normals and Twilight shading before Aurora tests the draw. Remix can blend a floating decal onto a farther surface along the same ray. It has four primary decal sorting bins and warns beyond 255 instances.
+
+**Why use multiple signals?** Of 85 baseline examples, 77 pass 90% proximity, 73 pass when sampling just triangles with changing alpha, and 84 pass 60% proximity. The window shadow scores 100% even on the changing-alpha test. The three CMPR and TEV stage/order combinations seen in the 85 examples also admit a distant mountain overlay.
+
+### Ordon controls
+
+Compare at noon, 53° vertical field of view, 1280×720, DLAA, matched exposure.
+
+| Start and view | Observation |
+| --- | --- |
+| `F_SP00,0,0,0` from (−9360,15460,−21350) toward (−9310,15000,−22380) | Ranch gate. Marking `hh_MA00_kusakiwa_v_x` and `jj_MA00_tutikiwa_v_x` together cleared the dark polygon around the path. A narrow inner seam remained. Both draws reached the static decal export. |
+| `F_SP103,0,0,0` from (1130,415,2520) toward (1500,77,1956) | Village. The 209-reference `ee_MA00_kusa_v_x` softened the bank. The other candidate `dd_MA00_tuchi_v_x` was absent in this view. The overlay alone leaves the pumpkin patch with a hard outline. |
+
+## Opaque ground blends
+
+Of the room shapes with this suffix, 130 write depth with blending disabled. Ordon Village shape 7, `aa_MA00_KusaTuchiBlend_v_x`, includes the pumpkin patch. Its five-stage TEV recipe mixes `I_hatake2` with `I_kusa` using vertex alpha. The intervening `I_kumo` is a cloud shadow. Twelve shapes in seven stages share the stage and order bytes. Eleven read TEX0 and TEX1, while `F_SP122` room 17 uses TEX0 for both. Live layout and GX state still decide eligibility.
+
+* Aurora matches TEV operations, depth and channel state and both UV sources. Submit one opaque, depth-writing TEX2 draw. Stage 1 uses `D3DTOP_BLENDDIFFUSEALPHA` with CURRENT first and TEXTURE second. Alpha 255 selects GX map 0 and alpha 0 selects map 2. Keep lighting and cloud shadows out of albedo.
+* The Dusklight runtime recognises stage 1 constant `0x44554701` with the matching FVF and stage state. It samples both albedos with independent UV gradients and blends the sampled colours before the receiver's albedo gamma conversion and lighting. Opacity stays one. Wrapping and min/mag filters agree in all twelve cases. Four pairs differ in source mip count or LOD bias. Remix uses one sampler.
+* **F1 → Remix → Debug → Terrain Vertex Colors** (`remix.terrainVertexColors`, default on) controls RGB on these twelve shapes. Off leaves both textures, UVs and the alpha blend intact. The shape packet sends the role with the draw so a loaded room can change without rebuilding packets. The separate architectural normals option still requires a restart.
+* Dusklight checks the rigid room flag and the exact material label in `groundColorRole`. Aurora additionally requires the ground recipe and a vertex RGB source. Stage 0 modulates the first texture only. At zero alpha the second texture must remain unchanged.
+
+| Room material | Matches | Treatment |
+|---|---:|---|
+| `aa_MA00_KusaTuchiBlend_v_x` | 1 | Preserve authored soil rows in Ordon. |
+| `aa_MA00_Iwa_Suna_Blend_v_x` and `aa_MA00_IwaKabe_Suna_Blend_v_x` | 9 | Keep some shading with a 60% minimum peak RGB. |
+| `aa_MA00_Iwa_Jari_Blend_v_x` | 2 | Keep the tint with a roughly 90% minimum peak RGB. |
+
+Remix multiplies before its 2.2 gamma conversion. Dark RGB can severely reduce reflectance. For rock, Aurora maps the largest channel `m` to `floor + (255 - floor) * (m / 255)^2`, using byte floors 153 and 230. It scales all channels together, maps black to neutral gray, and preserves alpha. This limits darkening without trying to identify individual painted shadows. The floor applies to the multiplier, not screen brightness.
+
+* Both texture hashes remain available. An explicit primary material replacement takes over the whole blend. Independent per-layer PBR replacements are outside this path.
+* For live checks, switch the setting off and on in the same room. Observe the overhang and lower wall in `F_SP121,11,0,0` (eye −89000,−1120,−3100 toward −88700,−980,−975), the gorge below the rail in room 7 and the gravel in `F_SP123` room 13. The gravel passage was already dark with unmodulated albedo. Treat that as a separate lighting check.
+* The GZ2E01 revision 0 Remix test changed the setting programmatically in all twelve cases. Shape roles and stage 0 modulation switched in place. Alpha checksums and index counts stayed constant and the original packed colours returned after switching back. A matching checksum alone cannot establish the appearance of every pixel.
+* Verify the village camera in native DX9 and Remix. The 729-vertex, 1,581-index draw should transition from soil to grass. The previous runtime displayed only the first layer even after native DX9 blended correctly. Check the new runtime log for `Dusklight ground blend: two albedos with vertex alpha` and check the bank decal separately. For a close view use eye (1320,535,1850) toward (1330,115,1350) at noon. Compare both planting rows and the grass perimeter with the same exposure.
+
 ## Hyrule Field controls
 
 Earlier captured draw counts, culling, blend, depth and alpha ranges matched the archived shapes below. Counts are vertex references in `model.bmd`, useful for this comparison only. The [starter](../../config/rtx.conf) selects five road candidates and six other meshes. The offline pass did not launch the game.
@@ -48,7 +91,7 @@ The 30 additional shapes had at least 90% nearby coverage. Faron's `gg_MA04_Kiwa
 
 ## Automatic classification
 
-1. In DX9, `daBg_c::createHeap` checks room shape names once with `src/dusk/terrain_overlay.hpp`. Only matching instance packets get the candidate flag. `J3DPacket.cpp` brackets both shape draw paths with `GX_AURORA_TERRAIN_OVERLAY` in FIFO order. Water labels take priority.
+1. In DX9, `daBg_c::createHeap` checks room shape names once with `src/dusk/terrain_overlay.hpp`. Only matching instance packets get the candidate flag. `J3DPacket.cpp` brackets both shape draw paths with `GX_AURORA_TERRAIN_ROLE` in FIFO order. The overlay role is distinct from painted opaque ground. Water labels take priority.
 2. After texture binding, Aurora's `gx::is_terrain_overlay` requires a textured perspective colour draw with back-face culling, LEQUAL depth testing, no depth writes, ordinary source-alpha blending and varying alpha among referenced vertices. Both alpha comparisons must be ALWAYS. Accept OR from MAT3 and AND from `J3DPEBlockXlu`. Exclude sky, water and indexed matrix palettes. A constant-alpha subdraw can miss even if the full shape varies. Keep backing tests offline.
 3. During replay, the optional x64 `DusklightStaticDecalV1(device, &previous)` saves the material and marks only Emissive.a with −0x444301. Aurora restores the material after submission. System D3D9 and general Remix lack the export and receive the ordinary draw. Geometry, UVs and texture bytes stay unchanged.
 4. In the integration runtime, `rtx_types.cpp::setupCategoriesForGeometry` accepts the captured marker or a configured mesh hash. Both routes require blending and defer to existing decal, terrain and sky classifications. No per-frame hash list updates or external geometry submissions are needed.
@@ -57,7 +100,12 @@ The 30 additional shapes had at least 90% nearby coverage. Faron's `gg_MA04_Kiwa
 
 **Field channel.** At `F_SP121,10,7,0`, noon, GT7, DLAA, 1280×720, 53° vertical FOV, change only the presence of `0xe13ca63411fa424e` in `rtx.decalGeometries`. Use eye (−47500, −2500, −37000) looking at (−45750, −3800, −42200). The same mesh changed category 0 → 4096 and instance mask 4 → 10. The dark band on the curved masonry behind the rock largely cleared. A second view below water at (−45500, −3440, −40100) looking at (−45500, −3860, −43800) showed brighter stonework too. A ±0.43 radian yaw sweep over 120 frames from the first view did not establish a tag-specific pop. The earlier report of a bad blend remains unconfirmed. Recheck during player movement before generalising. Nearby coverage was 99.73%, with 70.91% of total area nearest brickwork and 2.73% nearest the water bottom.
 
-An offline check fed the compiled name and draw filters all 6,038 survey rows using stored state and synthetic vertices with the recorded alpha extrema. Of 82 name matches, 76 passed (45 roads, 26 further Faron shapes, four lake shapes and one Fishing Hole shape). All 12 Field controls agreed, including the room 10 gravel exclusion.
+An offline check fed the compiled name and draw filters all 6,038 survey rows using stored state and synthetic vertices with the recorded alpha extrema. Of 128 name matches, 122 passed (the previous 79 plus exactly the 43 reviewed additions). The other 5,995 results were unchanged. This checks selection and synthetic draw state. Visual coverage is narrower. All 12 Field controls agreed, including the room 10 gravel exclusion.
+
+**Desert and camp.** Use the [night campfire views](Effects.md) at 1280×720, frame 150, power 1000 and radius 85. Match the camera and animation phase. In each case Aurora passed the varying-alpha draws and Remix accepted the automatic static decal. The figures below are mean display luma on a 0–255 scale, with pixel coordinates from the upper left.
+
+- Gerudo Desert room 0, `hh_Sand_v_x` (784 references, 94.08% nearby). The dark edge left of the boar cleared. A 10×6 patch at (370,328) went from 40 to 100. Keep opaque `aa_Sand_v` separate despite the shared texture.
+- Bulblin Camp starts in room 1, but the visible roast paving uses **room 0**. The live draws were `hh_MA00_Sand_v_x` (869 references, 84.66% nearby) and `hh_floor_v_x` (100 references, 67.40%). Marking the pair cleared the dark band right of the roast. A 16×16 patch at (976,492) went from 60 to 171. Room 1's `hh_128_Sand_v_x` was loaded but absent from the captured draws. The same sand label in room 3 remains unverified.
 
 **Fishing Hole dock.** In `F_SP127,0,0,0` at noon, inspect the grass meeting the planks at the starting camera. With GT7, the dark strip persisted when marking only `ee_MA00_Kusa02_v_x` (1,367 references). Marking only `ff_MA00_Kusa_v_x` (room 0, `model.bmd` shape 29, 1,359 references) removed it and preserved the plank texture. The rebuilt rule selected that draw with the existing state checks. Only 42.87% of the shape's total area passed the horizontal 10-unit backing test. The test excludes steep triangles, so a low score alone cannot reject a candidate. Other views of that shape remain unverified.
 

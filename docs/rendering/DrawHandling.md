@@ -25,7 +25,7 @@ See [terrain shade, mist and the underwater control](Effects.md) before suppress
 
 ## Hyrule Field roads
 
-The Dusklight runtime accepts a [per-draw static decal request](TerrainSurvey.md#automatic-classification) for roads, paving and selected Faron Woods and Lake Hylia transitions. It leaves the terrain baker and texture tags alone. A name match by itself is insufficient.
+The Dusklight runtime accepts a [per-draw static decal request](TerrainSurvey.md#automatic-classification) for roads, paving and reviewed ground transitions. [Opaque two-texture blends](TerrainSurvey.md#opaque-ground-blends) retain their original depth writes and use a separate fixed-function path. It leaves the terrain baker and texture tags alone. A name match by itself is insufficient.
 
 The [starter configuration](../../config/rtx.conf) retains all 11 original mesh tags across three tested USA rooms. Five overlap the road candidates and six cover other surfaces. The [general Remix setting](https://github.com/automata-rtx/dxvk-remix/blob/48ac0f3b24d1926969d167071d72fc67076f221a/documentation/GeneralRemix.md#static-decals-by-mesh) `rtx.decalGeometries` remains an independent fallback, including on runtimes without the new export. Both paths select the same category once.
 

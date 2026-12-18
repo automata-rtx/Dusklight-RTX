@@ -1,5 +1,14 @@
 # Windows x64 public alpha
 
+**Deferred.** This is a draft based on the [emissive checkpoint](https://github.com/automata-rtx/Dusklight-RTX/commit/54583e4541e2a3d81fea3da85f81f21c8f090be4). No release date or scope is fixed. When work resumes, compare the then-current pins, builds, driver behaviour, licensing and open gameplay issues with this checklist. Retire obsolete work and revise the release criteria before packaging.
+
+Provisional order for a first `v0.1.0 Alpha` preview
+
+1. Reproduce the Windows build, audit dependencies and automate packaging.
+2. Separate the fork's user data and support channels, select safe startup defaults and provide recovery.
+3. Test ordinary progression from a fresh installation. Prioritise crashes, data integrity and playability over visual completeness.
+4. Publish only after reviewing the candidate archive, its limitations and issue-reporting instructions.
+
 Scope the first release as a playable rendering preview for people with their own game disc dump. Record the tested game revisions and hardware. Test ordinary progression separately from stage warps. Keep the broader [renderer acceptance tests](Acceptance.md) for development.
 
 ## Build and package

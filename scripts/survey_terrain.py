@@ -380,6 +380,31 @@ def measure(shapes):
 ROAD = re.compile(r"(?:michi|miti|road|i(?:sh|s)idatami)(?:\d+)?(?:_|$)", re.I)
 
 
+# Rank offline review only. A nearby surface can also be a shadow receiver.
+GROUND = re.compile(r"kusa|tuchi|tuti|tsuchi|siba|grass|ground|zimen|jari|sand|suna|floor|yuka|mizusoko", re.I)
+
+
+def ground_review(archive, model_name, shapes):
+    if not (re.fullmatch(r"R\d\d_00\.arc", archive) and re.fullmatch(r"model[1-5]?\.bmd", model_name)):
+        return
+    # A reused first texture name is evidence for an edge of an opaque surface.
+    # The opaque material need not be the receiver directly under the edge.
+    opaque = {r["textures"].split("|")[0] for r, _ in shapes
+              if r["depth"] and r["write"] and not r["blend"] and r["alpha_test"] == "7/0/1/7/0"}
+    for row, _ in shapes:
+        comp0, _, op, comp1, _ = map(int, row["alpha_test"].split("/"))
+        if not (row["overlay_state"] and row["alpha_levels"] > 1 and row["textures"] and
+                row["func"] == 3 and row["cull"] == 2 and comp0 == comp1 == 7 and op in (0, 1)):
+            continue
+        name = row["name"]
+        reuse = row["textures"].split("|")[0] in opaque
+        row["opaque_base_reuse"] = int(reuse)
+        nearby = row["nearby_10_pct"] or 0
+        if name.endswith("_v_x") and nearby >= 60 and (GROUND.search(name) or ROAD.search(name)):
+            strong = nearby >= 80 and reuse and ("_MA00_" in name or "_MA04_" in name)
+            row["ground_review"] = "first" if strong else "secondary"
+
+
 def survey(image, dll):
     archives, models, stages = 0, 0, set()
     rows = []
@@ -396,6 +421,7 @@ def survey(image, dll):
             try:
                 shapes = model(data)
                 measure(shapes)
+                ground_review(archive, name, shapes)
             except Exception as error:
                 raise ValueError(f"Cannot survey {path}/{entry}/{name}") from error
             # RARC members can have duplicate filenames in different directories.
@@ -429,6 +455,7 @@ def main():
         ("materials", rows),
         ("nearby", [r for r in rows if r.get("nearby_review")]),
         ("roads", [r for r in rows if r["road_review"]]),
+        ("ground", [r for r in rows if r.get("ground_review")]),
     ):
         with (args.output / f"{report}.csv").open("w", newline="", encoding="utf-8-sig") as f:
             writer = csv.DictWriter(f, fields)

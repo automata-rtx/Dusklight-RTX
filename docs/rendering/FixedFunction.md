@@ -22,6 +22,8 @@ Start with merging disabled across part, pass, pose and resource changes. Exerci
 3. Compare the combined GX alpha predicates over all 256 byte values to a candidate single D3D9 test. Preserve compare order, depth updates and blending. Disjoint intervals may be impossible to express directly. Aurora `shader.cpp:1604–1630` rounds clamped alpha to a byte. Remix `opaque_surface_material_blending.slangh:27–81` compares floats. Also test filtered cutout edges near the threshold, including zero alpha.
 4. Preserve raster-only lines, points and screen elements where they belong. Inventory world draws that fail conversion. Splitting one material into extra passes can create duplicate scene geometry. Verify the receiver before accepting that approximation.
 
+For [opaque ground](TerrainSurvey.md#opaque-ground-blends), preserve both diffuse textures and UV streams. Alpha selects between colours. Verify native DX9 and the path-traced result separately.
+
 ## What the receiver actually reads
 
 Paths here are in DXVK-Remix `src/d3d9` unless indicated.

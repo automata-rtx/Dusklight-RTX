@@ -60,10 +60,18 @@ For a narrow or angular pool of light on a flat wall, check [planar wall normals
 | Source | Radius in game units | Reference power |
 | --- | ---: | ---: |
 | FireWood, TimeFire, KtOnFire | 7 | 100 |
-| FireWood2 | 10 | 100 |
+| FireWood2 standard | 18 | 20 |
+| Burning Obj_maki woodpile, including the roast | 85 | 1000 |
+| FireWood2 alternate (flame type 1) | 10 | 100 |
 | Lv1 (both types), Lv2, Lv3, TvCdlst and Po candles | 5 | 20 |
 | Player lantern at its live flame | 5 | 42 |
 | Special chest opening through demo frame 151 | 12 | 80 |
+
+[Campfires](../../projects/dusklight/src/d/actor/d_a_obj_maki.cpp) use the model state rather than instantaneous particle size. The burning model owns five effects (0x8204–0x8208). Its vanilla point is cut immediately and is never created for the Bulblin camp. Centre one sphere 94 units above the pile, with the authored (175,93,0) colour approximately linearised relative to red. Drop it on destruction. Exclude the buried Cldst00 on switch 2 in Gerudo Desert. Match the extra inverse-alpha stage on the burning wood before allowing masked emission. The extinguished model shares both names. Leave flame size and smoke alone.
+
+For repeatable comparisons start near 22:00. Gerudo Desert `F_SP124,0,1,0` looks from (3350,−515,24810) to (3615,−640,25308). Bulblin Camp `F_SP118,1,1,0` looks from (4440,441,−2840) to (4785,347,−3177). Match the BRK phase across captures. At power 240, radius 85 spread the light over the sand and roast more evenly than radius 38. At radius 85, comparisons of power 500, 750 and 1000 favoured 1000 for its reach in both scenes, with brighter highlights on the logs. The ember gain stays independent of sphere power.
+
+In both views the original flames sit low between dark logs. In Remix the sphere lights the logs bright yellow, reducing contrast. Zeroing the sphere reveals the orange particles. Disabling the ember mask removes the red flecks on the wood. A local 4× test on the additive parent draws retained more colour than 10×, which produced white cores. Both left the flame height unchanged. The selected baseline is 10×. See [fire balance](#kakariko-torch-balance).
 
 Power is a tuning scale. SDK radiance per channel is `power × actor strength × (channel / 188) × (10 / radius)²`. This keeps total output steady when adjusting shadow softness. Radius describes the emitter surface. No extra flicker is synthesized.
 
@@ -108,10 +116,32 @@ For a repeatable check, use an isolated no-save profile, 1280×720 DLAA, GT7 fix
 * `D_MN08,11,20,-1` from (0,250,100) toward (0,90,800). Hold switch 0xE0 charged and leave its neighbour off. The stone beneath the left globe changed from mean display RGB 21/12/17 to 78/72/49. Check the floor by the inactive switch stays similar. Let the timer expire separately and verify the marker clears at black.
 * `D_MN08,0,1,-1` from (-4700,-460,11900) toward (-4700,-555,11600). Set event 0x2640 in the test profile to place the Sol. The pedestal immediately in front changed from 64/42/62 to 76/78/105. Recheck with game bloom enabled separately. The Palace's gold bloom can obscure the blue core.
 
-### Particle and emissive research
+### Particle coverage masks
 
-- Check live particle routing before extending Remix. In `JPAResource.cpp`, batched mode 3 interpolates two per-particle colours by texture RGB. Flames 0x03AF and 0x85BB also multiply a second mask and use indirect UVs. Glows 0x03AE and 0x85BC animate the second red component from 255 to zero. Keep 0x85A7 smoke separate. Aurora's DX9 decode selects one raster RGB channel. Remix takes only COLOR0 and lacks the matching three-input LERP translation. A precise fix must cover both triangles and billboard resolve. Preserve texture 0 for replacements and distinguish any new marker during material reuse.
-- Compare emission and the single SDK sphere independently and together at fixed exposure with bloom off. Check adjacent stone, smoke, reflections, replacement overrides and frame time. Indirect particle visibility is global and the lighting cache can sample emission independently.
+JPA mode 5 uses primary RGB and texture alpha × primary alpha. Multiplying RGB by an intensity mask as well darkens soft edges twice. Aurora's [coverage_mask](../../projects/dusklight/extern/aurora/lib/gx/d3d9_decode.cpp) recognises the single-stage direct sample with depth test, no depth writes, and source-alpha blending to ONE or INVSRCALPHA. Register draws use C0/A0. Batched unlit draws use COLOR0 and the existing Remix vertex-colour override without room gain. Preserve texture 0 for alpha and replacements. This changes neither emission nor particle classification.
+
+Checked at fixed exposure in Zora's Domain (`F_SP113,1,7,0`, mist) and City in the Sky (`D_MN07,4,0,-1`, fan wind). Confirm that batched RGB selects diffuse alone and the same masks stay bound, including `0xe1e823fb27702f90` in both scenes. The wind change is subtle. [Twilight squares](Twilight.md#floating-squares-and-local-effects) use a different producer.
+
+### Two-colour particles
+
+JPA mode 3 supplies two live colours. In [JPAResource.cpp](../../projects/dusklight/libs/JSystem/src/JParticle/JPAResource.cpp) a batch can evaluate the two halves in separate TEV stages. This matters on flames such as `0x03AF` and `0x85BB`. The glows `0x03AE` and `0x85BC` animate the second red component. Keep `0x85A7` smoke separate. Match the operations and inputs, never these example IDs.
+
+1. Aurora sends a fixed-function texture LERP with primary and secondary vertex colours. The alpha equation stays independent. Unmasked ramps work without the private extension.
+2. For compatible masks Aurora caches the static inputs. Remix samples them at the original UV and moves only the primary sample. A batched flame uses `saturate(C0 × displaced + C1 × (1 − direct)) × mask`. Register ramps use the displaced sample for both colours. An unsupported helper leaves the direct ramp intact. See [sender](../../projects/dusklight/extern/aurora/docs/RemixTwilight.md#particle-colour) and [receiver](../../projects/dxvk-remix/documentation/DusklightTwilight.md#two-colour-particles).
+
+The existing additive emission override uses the evaluated colour. It can contribute to lighting alongside the SDK torch. No extra sphere, texture tags or global emission gain are required. Ordinary alpha blending alone does not opt a material into emission.
+
+Check `R_SP109,2,1,0` at fixed exposure. Three torches gave six direct glow draws (`9ee4883fdeeb8478`, `438629bbed708bae`) and three masked flame draws (`cb7805a0601989c5`, helper `67375ad69f4f0573`) at frame 150. Verify live colours, stride 40, normalization off and displacement scale `0.09375 / 32`. Compare ramp off, ramp only and both stages. To isolate emitted light, disable actor and fallback lights and both bloom passes, then compare zero and default additive emission at the same frame. A bright wall behind a flame can conceal the difference. Check replacement overrides, smoke and reflections separately before extending the matcher.
+
+#### Kakariko torch balance
+
+[Effect creation](../../projects/dusklight/src/d/d_particle.cpp) selects the standard and alternate flame families, burning woodpiles, candle flames and Poe candle glow/fire by full effect ID, including the room-pack bit. Shared effects such as fire on a stick inherit the same gain without a light or a per-frame actor lookup. JPA clears the flag on emitter reuse and [brackets parent draws](../../projects/dusklight/libs/JSystem/src/JParticle/JPAResource.cpp). Smoke 0x85A7 and heat haze 0x0103 are outside the list.
+
+Aurora requires additive two-colour particles. The 10× factor multiplies the user's override (0.2 to 2.0 at defaults). The global setting, particle size, child draws, alpha-blended smoke, solid embers and SDK lights stay independent. At frame 150 the Kakariko test submitted nine marked draws, Bulblin Camp 18 and Gerudo Desert 31 across the scene. Both campfires retained a separate ember draw. Other fire families still need visual checks.
+
+At the actor-light camera above, frame 150, DLAA and fixed exposure, varying radius from 5 to 20 at power 100 softened shadows but changed foreground flame green by less than one 8-bit step. The scoped power 20, radius 18 and 10× result reproduced the global test within one step per channel (mean RGB 252/226/179, 30 × 65 at 550,175 on 1280 × 720).
+
+Additive blending selects unordered rendering. [Aurora](../../projects/dusklight/extern/aurora/include/aurora/dl.hpp) emits ABC CDA. [Remix](../../projects/dxvk-remix/src/dxvk/rtx_render/rtx_instance_manager.cpp) rotates only the local second triangle for two-colour recognition. All 61 quads in nine draws qualified for procedural intersections (mask 1 instead of 5). Primary rays normally use triangles. Explicit particle tags alone did not fix recognition. No speedup has been measured.
 
 ### Orbit and sky
 
